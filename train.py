@@ -97,7 +97,7 @@ def _json_parameters(estimator, tuned_search=None) -> dict:
     }
 
 
-def train_all(output: Path = ROOT / "models"):
+def train_all(output: Path = ROOT / "models", model_key: str | None = None):
     """Thực thi huấn luyện, kiểm thử và xuất file artifact cho cả 5 cấu hình SVM."""
     iris = load_iris()
     X, y = iris.data, iris.target
@@ -115,7 +115,14 @@ def train_all(output: Path = ROOT / "models"):
     cv_splitter = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     output.mkdir(parents=True, exist_ok=True)
 
-    for key, estimator in estimators().items():
+    all_estimators = estimators()
+    if model_key:
+        model_key = model_key.strip().upper()
+        if model_key not in all_estimators:
+            raise ValueError(f"Model không hợp lệ: {model_key}. Chọn một trong {list(all_estimators)}")
+        all_estimators = {model_key: all_estimators[model_key]}
+
+    for key, estimator in all_estimators.items():
         folder = output / key
         folder.mkdir(parents=True, exist_ok=True)
         tuned_search = None
@@ -159,6 +166,12 @@ def train_all(output: Path = ROOT / "models"):
             (folder / "deployment.joblib").read_bytes()
         ).hexdigest()[:12]
 
+        # Lưu snapshot bất biến theo version để truy vết/rollback.
+        version_folder = folder / "versions" / version
+        version_folder.mkdir(parents=True, exist_ok=True)
+        joblib.dump(evaluation, version_folder / "evaluation.joblib")
+        joblib.dump(deployed, version_folder / "deployment.joblib")
+
         # Tổng hợp toàn bộ siêu dữ liệu và chỉ số đánh giá vào report.json
         report = {
             "model": key,
@@ -201,9 +214,9 @@ def train_all(output: Path = ROOT / "models"):
             "feature_min": X_train.min(axis=0).tolist(),
             "feature_max": X_train.max(axis=0).tolist(),
         }
-        (folder / "report.json").write_text(
-            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        report_text = json.dumps(report, ensure_ascii=False, indent=2)
+        (folder / "report.json").write_text(report_text, encoding="utf-8")
+        (version_folder / "report.json").write_text(report_text, encoding="utf-8")
         print(
             f"{key}: test={report['test_accuracy']:.4f}; "
             f"CV={cv_scores.mean():.4f} ± {cv_scores.std():.4f}"
@@ -211,4 +224,19 @@ def train_all(output: Path = ROOT / "models"):
 
 
 if __name__ == "__main__":
-    train_all()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Huấn luyện một hoặc tất cả mô hình SVM Iris.")
+    parser.add_argument(
+        "--model",
+        choices=list(MODEL_NAMES),
+        help="Chỉ huấn luyện một mô hình; bỏ trống để huấn luyện cả năm.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=ROOT / "models",
+        help="Thư mục lưu artifact (mặc định: models/).",
+    )
+    args = parser.parse_args()
+    train_all(output=args.output, model_key=args.model)
