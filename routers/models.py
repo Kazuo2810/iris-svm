@@ -37,6 +37,20 @@ def health():
     )
 
 
+@router.get('/api/admin/system/metrics', tags=['Quản trị'], summary='Thông số vận hành API và connection pool')
+def system_metrics(who=Depends(require_admin)):
+    """Trả về số liệu vận hành cơ bản; không tiết lộ chuỗi kết nối hoặc secret."""
+    pool = db.engine.pool
+    pool_value = lambda name: getattr(pool, name)() if callable(getattr(pool, name, None)) else None
+    return {
+        'database_backend': db.engine.dialect.name,
+        'pool_size': pool_value('size'),
+        'pool_checked_out': pool_value('checkedout'),
+        'pool_overflow': pool_value('overflow'),
+        'loaded_models': registry.status(),
+    }
+
+
 @router.get('/api/models', tags=['Mô hình và đánh giá'], summary='Danh sách mô hình')
 def models():
     """Trả về danh sách tất cả mô hình được cấu hình kèm trạng thái sẵn sàng và báo cáo đánh giá."""
