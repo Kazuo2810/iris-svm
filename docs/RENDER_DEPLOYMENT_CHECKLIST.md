@@ -46,7 +46,7 @@ DA1 không còn coi bảng `iris_users` cục bộ là danh sách tài khoản t
 }
 ```
 
-Nếu Shared Auth chưa cung cấp endpoint này, DA1 trả HTTP 501 có thông báo rõ ràng thay vì đọc nhầm bảng người dùng cũ. Cần bổ sung endpoint ở repository Shared Auth và bảo vệ bằng quyền admin; không được trả password hash, access token hoặc client secret.
+Nếu Shared Auth chưa được deploy phiên bản mới có endpoint này, DA1 trả HTTP 501 có thông báo rõ ràng thay vì đọc nhầm bảng người dùng cũ. Không được trả password hash, access token hoặc client secret.
 
 ## Triển khai API từng mô hình
 

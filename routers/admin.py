@@ -17,12 +17,13 @@ async def admin_users(
     search: str = Query('', max_length=80, description='Từ khóa tìm kiếm theo username hoặc họ tên'),
     page: int = Query(1, ge=1, description='Số trang hiện tại (bắt đầu từ 1)'),
     size: int = Query(20, ge=1, le=100, description='Số lượng bản ghi trên mỗi trang'),
+    x_session_token: str = Header(default="", alias="X-Session-Token"),
     who=Depends(require_admin)
 ):
     """
     Proxy yêu cầu quản trị sang Shared Auth bằng thông tin xác thực server-to-server.
     Không truy vấn db.users tại DA1 và không sao chép mật khẩu/tài khoản về database nghiệp vụ.
-    Shared Auth cần cung cấp GET IDP_ADMIN_USERS_PATH với cùng query params.
+    Shared Auth xác thực lại JWT admin và kiểm tra quyền hiện tại trong database trung tâm.
     """
     params = {"search": search.strip(), "page": page, "size": size}
     try:
@@ -30,7 +31,7 @@ async def admin_users(
             response = await client.get(
                 f"{AUTH_SERVICE_URL}{IDP_ADMIN_USERS_PATH}",
                 params=params,
-                headers=idp_client_headers(),
+                headers={**idp_client_headers(), "X-Session-Token": x_session_token},
             )
     except httpx.TimeoutException:
         raise HTTPException(504, "Shared Auth phản hồi quá thời gian khi lấy danh sách tài khoản.")
@@ -40,8 +41,8 @@ async def admin_users(
     if response.status_code == 404:
         raise HTTPException(
             501,
-            "Shared Auth chưa cung cấp API quản trị danh sách người dùng. "
-            "Cần bật endpoint GET /api/admin/users ở Shared Auth; DA1 không dùng bảng tài khoản cục bộ thay thế."
+            "Shared Auth chưa được cập nhật API quản trị danh sách người dùng. "
+            "Hãy triển khai repository Shared Auth mới nhất; DA1 không dùng bảng tài khoản cục bộ thay thế."
         )
     if response.status_code in (401, 403):
         raise HTTPException(response.status_code, "Shared Auth từ chối quyền quản trị danh sách tài khoản.")

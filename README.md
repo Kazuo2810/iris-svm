@@ -131,7 +131,7 @@ Hướng dẫn chi tiết: [docs/RENDER_DEPLOYMENT_CHECKLIST.md](docs/RENDER_DEP
 
 ## 9. Quản trị danh sách tài khoản
 
-`GET /api/admin/users` được DA1 chuyển tiếp sang Shared Auth. Shared Auth cần cung cấp endpoint `GET /api/admin/users` được bảo vệ bằng client credentials và quyền admin. Nếu endpoint chưa có, DA1 trả HTTP 501 với thông báo cấu hình; DA1 không dùng bảng user cũ làm dữ liệu thay thế. Các bảng tài khoản legacy trong DA1 database (nếu có) không bị tự động xóa để tránh mất dữ liệu lịch sử.
+`GET /api/admin/users` được DA1 chuyển tiếp sang Shared Auth. Shared Auth cung cấp endpoint `GET /api/admin/users` được bảo vệ đồng thời bằng client credentials và JWT của tài khoản admin. Nếu endpoint chưa có, DA1 trả HTTP 501 với thông báo cấu hình; DA1 không dùng bảng user cũ làm dữ liệu thay thế. Các bảng tài khoản legacy trong DA1 database (nếu có) không bị tự động xóa để tránh mất dữ liệu lịch sử.
 
 ## 10. Kiểm thử và đo hiệu năng
 
@@ -154,7 +154,7 @@ Script báo p50/p95/mean latency và số request thành công/thất bại. K�
 
 ## 11. Phạm vi chưa tự động hoàn tất
 
-- Thêm endpoint quản trị danh sách người dùng ở repository Shared Auth nếu hiện chưa tồn tại.
+- Deploy phiên bản Shared Auth mới có endpoint quản trị danh sách người dùng trước khi dùng mục quản trị tài khoản trong DA1.
 - Cấu hình Render thật: database URL riêng, secrets, service URL và health checks.
 - Tạo các Render Web Service riêng cho từng model nếu cần triển khai tách biệt.
 - Chuyển UI/API gateway sang gọi các model service riêng nếu muốn tách hoàn toàn khỏi chế độ tích hợp.
