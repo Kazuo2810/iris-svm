@@ -295,3 +295,39 @@ Các kết quả trên là kiểm tra trong môi trường hiện tại, **khôn
 - Giữ phiên bản thư viện tương thích với các model đã lưu trong `requirements.txt`.
 - Bảng `logs_svm` cũ tiếp tục được dùng cho SVM Linear theo tài liệu cập nhật database; các bảng log RF, KNN, DT, LR cũ không bị xóa nhưng không còn xuất hiện trong giao diện/API mới.
 - Không xóa database cũ nếu chưa sao lưu và chưa xác định dữ liệu cần giữ.
+
+
+## 9. Mô-đun hóa nâng cao và triển khai từng mô hình
+
+DA1 hiện hỗ trợ hai chế độ vận hành:
+
+1. **Ứng dụng tích hợp:** `uvicorn app:app --host 0.0.0.0 --port $PORT` nạp các artifact có sẵn thông qua `model_modules/registry.py`. Lỗi của một artifact không làm các mô hình còn lại ngừng khởi động.
+2. **API mô hình độc lập:** đặt `MODEL_KEY` và chạy `uvicorn model_api:app --host 0.0.0.0 --port $PORT`. Service chỉ nạp đúng một mô hình, ví dụ `MODEL_KEY=SVM_RBF`.
+
+Huấn luyện độc lập:
+
+```bash
+python train.py --model SVM_RBF
+```
+
+Huấn luyện cả năm mô hình:
+
+```bash
+python train.py
+```
+
+Chi tiết endpoint, biến môi trường, version artifact, health check và quy trình kiểm thử nằm trong [docs/DA1_MODULAR_ARCHITECTURE.md](docs/DA1_MODULAR_ARCHITECTURE.md).
+
+### 9.1. Xác thực tập trung
+
+Các API dự đoán độc lập vẫn xác minh JWT do Shared Auth cấp qua dependency `session`; chúng không có bảng mật khẩu riêng và không tự tạo tài khoản. Cấu hình `JWT_SECRET`, `IDP_ISSUER`, `OAUTH_CLIENT_ID` và scope phải khớp cấu hình client mà Shared Auth đã đăng ký. API web chính có thêm `GET /api/auth/health` để kiểm tra khả năng kết nối IdP.
+
+### 9.2. Tách database nghiệp vụ
+
+`DATABASE_URL` của DA1 phải trỏ đến database nghiệp vụ riêng của DA1. Database Shared Auth chỉ lưu tài khoản, thông tin xác thực và OAuth clients. DA1 lưu lịch sử dự đoán và chỉ giữ ID người dùng do IdP cấp. Không dùng chung một database URL cho hai mục đích này.
+
+Các biến tinh chỉnh connection pool PostgreSQL: `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE`. Chỉ số lịch sử theo owner/time được khai báo để tối ưu truy vấn; `metadata.create_all` tạo các index còn thiếu mà không xóa bảng dữ liệu cũ.
+
+### 9.3. Lưu ý trước khi triển khai
+
+File `render.yaml` hiện có thể phản ánh cấu hình Blueprint cũ. Nếu DA1 đang kết nối đến Shared Auth ở repository/service riêng, không triển khai lại Blueprint cũ một cách máy móc vì có thể tạo IdP/database trùng. Hãy giữ service Shared Auth hiện tại, tạo database nghiệp vụ DA1 riêng, rồi đặt các biến môi trường theo tài liệu kiến trúc. Không thay secret đang chạy nếu chưa đồng bộ giữa IdP và các API.

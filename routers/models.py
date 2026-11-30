@@ -21,16 +21,34 @@ def health():
     except SQLAlchemyError:
         ok = False
 
-    is_healthy = ok and len(MODELS) == 5
+    required_models = [MODEL_KEY] if MODEL_KEY else list(MODEL_NAMES)
+    model_status = registry.status()
+    is_healthy = ok and all(key in MODELS for key in required_models)
     return Response(
         json.dumps({
             'status': 'ok' if is_healthy else 'degraded',
             'database': ok,
-            'models': list(MODELS)
-        }),
+            'database_backend': db.engine.dialect.name,
+            'required_models': required_models,
+            'models': model_status,
+        }, ensure_ascii=False),
         media_type='application/json',
         status_code=200 if is_healthy else 503
     )
+
+
+@router.get('/api/admin/system/metrics', tags=['Quản trị'], summary='Thông số vận hành API và connection pool')
+def system_metrics(who=Depends(require_admin)):
+    """Trả về số liệu vận hành cơ bản; không tiết lộ chuỗi kết nối hoặc secret."""
+    pool = db.engine.pool
+    pool_value = lambda name: getattr(pool, name)() if callable(getattr(pool, name, None)) else None
+    return {
+        'database_backend': db.engine.dialect.name,
+        'pool_size': pool_value('size'),
+        'pool_checked_out': pool_value('checkedout'),
+        'pool_overflow': pool_value('overflow'),
+        'loaded_models': registry.status(),
+    }
 
 
 @router.get('/api/models', tags=['Mô hình và đánh giá'], summary='Danh sách mô hình')
@@ -45,6 +63,33 @@ def models():
         }
         for k, v in MODEL_NAMES.items()
     ]
+
+
+
+
+@router.get('/api/models/{model}/health', tags=['Mô hình và đánh giá'], summary='Trạng thái riêng của một mô hình')
+def model_health(model: str):
+    """Cho biết artifact/version của riêng một mô hình có sẵn sàng hay không."""
+    check_model(model)
+    if MODEL_KEY and model != MODEL_KEY:
+        raise HTTPException(404, 'Model này không được triển khai trong service hiện tại.')
+    status = registry.status_one(model)
+    return {**status, 'status': 'ok' if status['available'] else 'unavailable'}
+
+
+@router.post('/api/models/{model}/reload', tags=['Quản trị'], summary='Nạp lại một phiên bản mô hình')
+def reload_model(model: str, who=Depends(require_admin)):
+    """Nạp lại đúng một model sau khi artifact mới đã được kiểm tra và triển khai."""
+    check_model(model)
+    if MODEL_KEY and model != MODEL_KEY:
+        raise HTTPException(404, 'Model này không được triển khai trong service hiện tại.')
+    try:
+        status = registry.load_one(model)
+        cached_visual.cache_clear()
+        return status
+    except Exception as exc:
+        logging.exception('Không thể nạp lại model %s', model)
+        raise HTTPException(503, f'Model {model} chưa thể nạp phiên bản mới: {exc}')
 
 
 @router.get('/api/models/{model}/evaluate', tags=['Mô hình và đánh giá'], summary='Kết quả đánh giá mô hình')

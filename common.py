@@ -36,14 +36,18 @@ from train import MODEL_NAMES, FEATURES, LABELS, ROOT
 from visuals import decision, tree_image, margin_image
 
 
-# --- 2. NẠP MÔ HÌNH VÀ BÁO CÁO ĐÁNH GIÁ VÀO BỘ NHỚ ---
-# Lưu ý: Nạp 'deployment.joblib' (mô hình đã huấn luyện trên toàn bộ 150 mẫu Iris)
-MODELS, REPORTS = {}, {}
-for key in MODEL_NAMES:
-    folder = ROOT / 'models' / key
-    if (folder / 'deployment.joblib').exists() and (folder / 'report.json').exists():
-        MODELS[key] = joblib.load(folder / 'deployment.joblib')
-        REPORTS[key] = json.loads((folder / 'report.json').read_text(encoding='utf-8'))
+# --- 2. NẠP MÔ HÌNH THÔNG QUA MODEL REGISTRY ---
+# Ứng dụng chính nạp các model sẵn có; service độc lập chỉ nạp MODEL_KEY.
+from model_modules.registry import registry, MODELS, REPORTS
+
+MODEL_KEY = os.getenv("MODEL_KEY", "").strip().upper()
+if MODEL_KEY:
+    if MODEL_KEY not in MODEL_NAMES:
+        raise RuntimeError(f"MODEL_KEY không hợp lệ: {MODEL_KEY}")
+    registry.load_one(MODEL_KEY)
+else:
+    # Lỗi artifact của một model không làm các model còn lại ngừng khởi động.
+    registry.load_many()
 
 # Múi giờ Việt Nam để quy đổi ngày lọc báo cáo chính xác theo giờ địa phương
 VN = ZoneInfo('Asia/Ho_Chi_Minh')
@@ -124,9 +128,18 @@ def session(x_session_token: str = Header(default='')) -> dict:
             issuer=IDP_ISSUER,
             options={"require": ["exp", "iat", "iss", "sub", "aud", "client_id", "scope"]},
         )
+        # Kiểm tra cả các claim hồ sơ mà các router sử dụng; token thiếu claim
+        # phải bị từ chối có kiểm soát thay vì gây lỗi 500 khi truy cập dict.
+        if not all(payload.get(key) is not None for key in ('username', 'name', 'is_admin')):
+            raise HTTPException(401, 'Token thiếu thông tin tài khoản cần thiết.')
+        if not isinstance(payload.get('is_admin'), bool):
+            raise HTTPException(401, 'Claim quyền quản trị không hợp lệ.')
+
         scopes = payload.get('scope', [])
         if isinstance(scopes, str):
             scopes = scopes.split()
+        if not isinstance(scopes, (list, tuple, set)):
+            raise HTTPException(401, 'Claim scope không hợp lệ.')
         if OAUTH_REQUIRED_SCOPE and OAUTH_REQUIRED_SCOPE not in scopes:
             raise HTTPException(403, 'Token không có quyền truy cập Web Service này.')
         if payload.get('client_id') != OAUTH_CLIENT_ID:
