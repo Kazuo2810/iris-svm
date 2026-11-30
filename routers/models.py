@@ -84,7 +84,9 @@ def reload_model(model: str, who=Depends(require_admin)):
     if MODEL_KEY and model != MODEL_KEY:
         raise HTTPException(404, 'Model này không được triển khai trong service hiện tại.')
     try:
-        return registry.load_one(model)
+        status = registry.load_one(model)
+        cached_visual.cache_clear()
+        return status
     except Exception as exc:
         logging.exception('Không thể nạp lại model %s', model)
         raise HTTPException(503, f'Model {model} chưa thể nạp phiên bản mới: {exc}')
