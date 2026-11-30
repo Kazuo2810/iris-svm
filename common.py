@@ -36,14 +36,18 @@ from train import MODEL_NAMES, FEATURES, LABELS, ROOT
 from visuals import decision, tree_image, margin_image
 
 
-# --- 2. NẠP MÔ HÌNH VÀ BÁO CÁO ĐÁNH GIÁ VÀO BỘ NHỚ ---
-# Lưu ý: Nạp 'deployment.joblib' (mô hình đã huấn luyện trên toàn bộ 150 mẫu Iris)
-MODELS, REPORTS = {}, {}
-for key in MODEL_NAMES:
-    folder = ROOT / 'models' / key
-    if (folder / 'deployment.joblib').exists() and (folder / 'report.json').exists():
-        MODELS[key] = joblib.load(folder / 'deployment.joblib')
-        REPORTS[key] = json.loads((folder / 'report.json').read_text(encoding='utf-8'))
+# --- 2. NẠP MÔ HÌNH THÔNG QUA MODEL REGISTRY ---
+# Ứng dụng chính nạp các model sẵn có; service độc lập chỉ nạp MODEL_KEY.
+from model_modules.registry import registry, MODELS, REPORTS
+
+MODEL_KEY = os.getenv("MODEL_KEY", "").strip().upper()
+if MODEL_KEY:
+    if MODEL_KEY not in MODEL_NAMES:
+        raise RuntimeError(f"MODEL_KEY không hợp lệ: {MODEL_KEY}")
+    registry.load_one(MODEL_KEY)
+else:
+    # Lỗi artifact của một model không làm các model còn lại ngừng khởi động.
+    registry.load_many()
 
 # Múi giờ Việt Nam để quy đổi ngày lọc báo cáo chính xác theo giờ địa phương
 VN = ZoneInfo('Asia/Ho_Chi_Minh')
