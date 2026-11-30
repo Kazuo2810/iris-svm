@@ -128,9 +128,18 @@ def session(x_session_token: str = Header(default='')) -> dict:
             issuer=IDP_ISSUER,
             options={"require": ["exp", "iat", "iss", "sub", "aud", "client_id", "scope"]},
         )
+        # Kiểm tra cả các claim hồ sơ mà các router sử dụng; token thiếu claim
+        # phải bị từ chối có kiểm soát thay vì gây lỗi 500 khi truy cập dict.
+        if not all(payload.get(key) is not None for key in ('username', 'name', 'is_admin')):
+            raise HTTPException(401, 'Token thiếu thông tin tài khoản cần thiết.')
+        if not isinstance(payload.get('is_admin'), bool):
+            raise HTTPException(401, 'Claim quyền quản trị không hợp lệ.')
+
         scopes = payload.get('scope', [])
         if isinstance(scopes, str):
             scopes = scopes.split()
+        if not isinstance(scopes, (list, tuple, set)):
+            raise HTTPException(401, 'Claim scope không hợp lệ.')
         if OAUTH_REQUIRED_SCOPE and OAUTH_REQUIRED_SCOPE not in scopes:
             raise HTTPException(403, 'Token không có quyền truy cập Web Service này.')
         if payload.get('client_id') != OAUTH_CLIENT_ID:
