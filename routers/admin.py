@@ -1,55 +1,79 @@
 """
-Router: admin — Quản lý các chức năng dành riêng cho Quản trị viên (Admin).
-Tất cả các endpoint trong file này đều được bảo vệ bởi dependency `require_admin`.
+Router: admin — Chức năng quản trị của DA1.
+Danh sách tài khoản được lấy từ Shared Auth; DA1 không đọc bảng iris_users
+cục bộ vì tài khoản thật được quản lý tập trung tại Identity Provider.
 """
 from fastapi import APIRouter
 from common import *
 
 router = APIRouter()
 
+# Shared Auth có thể cấu hình endpoint quản trị tương thích mà không cần sửa DA1.
+IDP_ADMIN_USERS_PATH = os.getenv("IDP_ADMIN_USERS_PATH", "/api/admin/users")
 
-@router.get('/api/admin/users', tags=['Quản trị'], summary='Danh sách người dùng')
-def admin_users(
+
+@router.get('/api/admin/users', tags=['Quản trị'], summary='Danh sách tài khoản từ Shared Auth')
+async def admin_users(
     search: str = Query('', max_length=80, description='Từ khóa tìm kiếm theo username hoặc họ tên'),
     page: int = Query(1, ge=1, description='Số trang hiện tại (bắt đầu từ 1)'),
     size: int = Query(20, ge=1, le=100, description='Số lượng bản ghi trên mỗi trang'),
     who=Depends(require_admin)
 ):
     """
-    Lấy danh sách tài khoản người dùng trong hệ thống có hỗ trợ tìm kiếm và phân trang.
+    Proxy yêu cầu quản trị sang Shared Auth bằng thông tin xác thực server-to-server.
+    Không truy vấn db.users tại DA1 và không sao chép mật khẩu/tài khoản về database nghiệp vụ.
+    Shared Auth cần cung cấp GET IDP_ADMIN_USERS_PATH với cùng query params.
     """
-    condition = None
-    # Nếu có từ khóa tìm kiếm, tạo điều kiện lọc không phân biệt hoa thường (ILIKE)
-    if search.strip():
-        pattern = '%' + search.strip() + '%'
-        condition = db.users.c.username.ilike(pattern) | db.users.c.name.ilike(pattern)
+    params = {"search": search.strip(), "page": page, "size": size}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0)) as client:
+            response = await client.get(
+                f"{AUTH_SERVICE_URL}{IDP_ADMIN_USERS_PATH}",
+                params=params,
+                headers=idp_client_headers(),
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Shared Auth phản hồi quá thời gian khi lấy danh sách tài khoản.")
+    except httpx.RequestError:
+        raise HTTPException(503, "Không kết nối được Shared Auth để lấy danh sách tài khoản.")
 
-    # Khởi tạo câu truy vấn lấy thông tin cơ bản và câu truy vấn đếm tổng số bản ghi
-    query = select(
-        db.users.c.id, db.users.c.username, db.users.c.name,
-        db.users.c.created_at, db.users.c.is_admin
-    )
-    count_query = select(func.count()).select_from(db.users)
+    if response.status_code == 404:
+        raise HTTPException(
+            501,
+            "Shared Auth chưa cung cấp API quản trị danh sách người dùng. "
+            "Cần bật endpoint GET /api/admin/users ở Shared Auth; DA1 không dùng bảng tài khoản cục bộ thay thế."
+        )
+    if response.status_code in (401, 403):
+        raise HTTPException(response.status_code, "Shared Auth từ chối quyền quản trị danh sách tài khoản.")
+    if response.status_code >= 400:
+        raise HTTPException(502, f"Shared Auth trả về lỗi HTTP {response.status_code}.")
 
-    # Áp dụng điều kiện lọc vào cả 2 câu truy vấn nếu có
-    if condition is not None:
-        query = query.where(condition)
-        count_query = count_query.where(condition)
+    try:
+        payload = response.json()
+    except ValueError:
+        raise HTTPException(502, "Shared Auth trả về dữ liệu JSON không hợp lệ.")
 
-    with db.engine.connect() as con:
-        total = con.execute(count_query).scalar_one()
-        # Sắp xếp người dùng mới nhất lên đầu, sau đó áp dụng phân trang (offset/limit)
-        rows = con.execute(
-            query.order_by(db.users.c.created_at.desc(), db.users.c.id)
-            .offset((page - 1) * size)
-            .limit(size)
-        ).mappings().all()
+    items = payload.get("items", payload.get("users"))
+    if not isinstance(items, list):
+        raise HTTPException(502, "API người dùng của Shared Auth phải trả về danh sách 'items' hoặc 'users'.")
+
+    # Chỉ chuyển tiếp các trường hồ sơ cần hiển thị, không trả password/hash/token.
+    safe_items = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        safe_items.append({
+            key: item[key]
+            for key in ("id", "username", "name", "created_at", "is_admin", "active")
+            if key in item
+        })
 
     return {
-        'items': [dict(row) for row in rows],
-        'total': total,
-        'page': page,
-        'size': size
+        "items": safe_items,
+        "total": int(payload.get("total", len(safe_items))),
+        "page": int(payload.get("page", page)),
+        "size": int(payload.get("size", size)),
+        "source": "shared-auth",
     }
 
 
@@ -63,18 +87,12 @@ def admin_logs(
     size: int = Query(20, ge=1, le=100),
     who=Depends(require_admin)
 ):
-    """
-    Truy vấn lịch sử dự đoán trên toàn bộ hệ thống (gộp dữ liệu từ tất cả các bảng log của từng mô hình).
-    Hỗ trợ lọc theo tên mô hình, ID người dùng và khoảng thời gian.
-    """
+    """Truy vấn lịch sử dự đoán trong database nghiệp vụ DA1."""
     if model:
         check_model(model)
-    
-    # Chuyển đổi ngày bắt đầu/kết thúc thành mốc thời gian chuẩn (UTC) để so sánh
+
     lower, upper = date_bounds(start, end)
     queries = []
-
-    # Duyệt qua mô hình được chỉ định hoặc toàn bộ các mô hình trong hệ thống
     for key in ([model] if model else MODEL_NAMES):
         table = db.logs[key]
         query = select(table)
@@ -86,9 +104,7 @@ def admin_logs(
             query = query.where(table.c.time < upper)
         queries.append(query)
 
-    # Gộp kết quả từ nhiều bảng bằng UNION ALL và biến thành subquery để đếm & phân trang đồng nhất
     combined = union_all(*queries).subquery()
-
     with db.engine.connect() as con:
         total = con.execute(select(func.count()).select_from(combined)).scalar_one()
         rows = con.execute(
@@ -107,7 +123,7 @@ def admin_logs(
 
 
 class AdminLogReference(BaseModel):
-    """Schema đại diện cho một bản ghi log cần thao tác (gồm tên model và ID bản ghi)."""
+    """Schema đại diện cho một bản ghi log cần thao tác."""
     model_config = ConfigDict(extra='forbid')
     model: str = Field(min_length=1, max_length=8)
     id: str = Field(min_length=1, max_length=36)
@@ -117,34 +133,26 @@ class AdminDeleteLogsInput(BaseModel):
     """Schema đầu vào cho yêu cầu xóa hàng loạt log của Admin."""
     model_config = ConfigDict(extra='forbid')
     items: list[AdminLogReference] = Field(min_length=1, max_length=100)
-    confirm: bool  # Cờ xác nhận bắt buộc từ phía client để tránh xóa nhầm
+    confirm: bool
 
 
 @router.delete('/api/admin/logs', tags=['Quản trị'], summary='Xóa lịch sử theo quyền quản trị')
 def admin_delete_logs(data: AdminDeleteLogsInput, who=Depends(require_admin)):
-    """
-    Xóa nhiều bản ghi lịch sử dự đoán trên nhiều bảng mô hình khác nhau.
-    Đảm bảo tính toàn vẹn dữ liệu (Atomic Transaction): chỉ xóa khi tất cả bản ghi đều tồn tại.
-    """
+    """Xóa log theo transaction; nếu thiếu một ID thì hủy toàn bộ thao tác."""
     if not data.confirm:
         raise HTTPException(400, 'Cần xác nhận xóa lịch sử đã chọn.')
 
-    # Gom nhóm các ID cần xóa theo từng bảng model tương ứng
     groups = {}
     for item in data.items:
         check_model(item.model)
         groups.setdefault(item.model, set()).add(item.id)
 
-    # Mở transaction: kiểm tra sự tồn tại của toàn bộ bản ghi trước khi thực thi lệnh DELETE
     with db.engine.begin() as con:
         for model, ids in groups.items():
             table = db.logs[model]
             existing = set(con.execute(select(table.c.id).where(table.c.id.in_(ids))).scalars().all())
-            # Nếu số lượng bản ghi tìm thấy khác với yêu cầu (do đã bị xóa trước đó), hủy toàn bộ thao tác
             if existing != ids:
                 raise HTTPException(409, 'Có lịch sử không còn tồn tại. Chưa xóa bản ghi nào; hãy tải lại danh sách.')
-
-        # Thực hiện xóa sau khi đã xác minh 100% bản ghi hợp lệ
         for model, ids in groups.items():
             table = db.logs[model]
             con.execute(delete(table).where(table.c.id.in_(ids)))
