@@ -15,6 +15,8 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import insert
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -37,6 +39,16 @@ app = FastAPI(
     description="API triển khai độc lập một mô hình Iris SVM.",
 )
 
+# Chỉ mở CORS cho các origin được cấu hình; không dùng wildcard trong production.
+origins = [value.strip() for value in os.getenv("CORS_ORIGINS", "").split(",") if value.strip()]
+if origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-Session-Token"],
+    )
+
 
 @app.on_event("startup")
 def startup():
@@ -54,14 +66,17 @@ def health():
         logging.exception("Model API database health check failed")
 
     available = MODEL_KEY in MODELS
-    status = "ok" if database_ok and available else "degraded"
-    return {
-        "status": status,
-        "model": MODEL_KEY,
-        "model_available": available,
-        "database": database_ok,
-        "version": REPORTS.get(MODEL_KEY, {}).get("version"),
-    }
+    healthy = database_ok and available
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={
+            "status": "ok" if healthy else "degraded",
+            "model": MODEL_KEY,
+            "model_available": available,
+            "database": database_ok,
+            "version": REPORTS.get(MODEL_KEY, {}).get("version"),
+        },
+    )
 
 
 @app.get("/api/model", tags=["Mô hình"])
