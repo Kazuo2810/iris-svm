@@ -21,6 +21,7 @@ from sqlalchemy import (
     update,
     Float,
     ForeignKey,
+    Index,
 )
 
 from train import MODEL_NAMES
@@ -41,6 +42,15 @@ elif database_url.startswith("postgresql://"):
     database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
 engine_options = {"pool_pre_ping": True}  # Tự động kiểm tra kết nối sống trước khi truy vấn
+
+# Pool kết nối có thể tinh chỉnh riêng theo tải của database DA1.
+if not database_url.startswith("sqlite"):
+    engine_options.update({
+        "pool_size": max(1, int(os.getenv("DB_POOL_SIZE", "5"))),
+        "max_overflow": max(0, int(os.getenv("DB_MAX_OVERFLOW", "5"))),
+        "pool_timeout": max(1, int(os.getenv("DB_POOL_TIMEOUT", "30"))),
+        "pool_recycle": max(60, int(os.getenv("DB_POOL_RECYCLE", "1800"))),
+    })
 
 if database_url.startswith("sqlite"):
     engine_options["connect_args"] = {"check_same_thread": False}
@@ -115,6 +125,9 @@ for model in MODEL_NAMES:
         Column("result", String(40), nullable=False),            # Tên loài hoa Iris dự đoán được
         Column("elapsed_ms", Float, nullable=False),             # Thời gian suy luận của mô hình (mili-giây)
     )
+    # Tối ưu truy vấn lịch sử theo người dùng và thời gian.
+    Index(f"ix_{logs[model].name}_owner_time", logs[model].c.owner, logs[model].c.time)
+    Index(f"ix_{logs[model].name}_model_time", logs[model].c.model, logs[model].c.time)
 
 
 # --- 3. KHỞI TẠO & DI TRÚ CẤU TRÚC BẢNG (MIGRATION) ---
