@@ -26,7 +26,7 @@ if not MODEL_KEY:
 if MODEL_KEY not in {"SVM", "SVM_RBF", "SVM_POLY", "SVM_SIG", "SVM_OPT"}:
     raise RuntimeError(f"MODEL_KEY không hợp lệ: {MODEL_KEY}")
 
-from common import MODELS, REPORTS, db, require_model, session  # noqa: E402
+from common import MODELS, REPORTS, db, require_model, session, public_log, LABELS  # noqa: E402
 from routers.predictions import (  # noqa: E402
     BatchFileInput,
     PredictionInput,
@@ -124,16 +124,20 @@ def predict(data: PredictionInput, user=Depends(session)):
         saved = False
         logging.exception("Prediction succeeded but history persistence failed")
 
+    public = public_log(row)
+    report = REPORTS[MODEL_KEY]
+    warnings = [
+        f'{LABELS[index]} nằm ngoài phạm vi tập train ({report["feature_min"][index]}–{report["feature_max"][index]} cm).'
+        for index, value in enumerate(values)
+        if value < report["feature_min"][index] or value > report["feature_max"][index]
+    ]
     return {
-        "id": row["id"],
-        "model": MODEL_KEY,
-        "version": row["version"],
+        **public,
         "prediction": species,
-        "elapsed_ms": elapsed_ms,
         "saved": saved,
         "message": "Đã lưu lịch sử." if saved else "Dự đoán thành công nhưng chưa lưu được lịch sử.",
+        "warnings": warnings,
     }
-
 
 @app.post("/api/predict-batch", tags=["Dự đoán"])
 def predict_batch(data: BatchFileInput, user=Depends(session)):
@@ -176,15 +180,9 @@ def predict_batch(data: BatchFileInput, user=Depends(session)):
         "count": len(rows),
         "elapsed_ms": elapsed_ms,
         "saved": saved,
+        "message": "Đã lưu toàn bộ kết quả." if saved else "Dự đoán thành công nhưng chưa lưu được toàn bộ lịch sử.",
         "items": [
-            {
-                "id": row["id"],
-                "model": MODEL_KEY,
-                "version": row["version"],
-                "prediction": row["result"],
-                "elapsed_ms": row["elapsed_ms"],
-                "source_row": parsed[index][0],
-            }
+            {**public_log(row), "source_row": parsed[index][0]}
             for index, row in enumerate(rows)
         ],
     }

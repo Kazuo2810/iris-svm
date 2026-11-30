@@ -8,6 +8,64 @@ from common import *
 router = APIRouter()
 
 
+def model_api_url(model: str) -> str | None:
+    """Lấy URL API độc lập từ JSON env; không nhận URL từ request người dùng."""
+    raw = os.getenv("MODEL_API_URLS", "").strip()
+    if not raw:
+        return None
+    try:
+        mapping = json.loads(raw)
+    except ValueError:
+        raise HTTPException(503, "MODEL_API_URLS phải là JSON object hợp lệ.")
+    if not isinstance(mapping, dict):
+        raise HTTPException(503, "MODEL_API_URLS phải là JSON object ánh xạ mã model sang URL.")
+    value = mapping.get(model)
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or not value.startswith(("https://", "http://")):
+        raise HTTPException(503, f"URL API của {model} không hợp lệ.")
+    return value.rstrip("/")
+
+
+async def forward_model_api(base_url: str, endpoint: str, payload: dict, token: str) -> dict:
+    """Chuyển tiếp request đến model service và chuẩn hóa lỗi upstream."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=5.0)) as client:
+            response = await client.post(
+                f"{base_url}{endpoint}",
+                json=payload,
+                headers={"X-Session-Token": token},
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Model API xử lý quá thời gian.")
+    except httpx.RequestError:
+        raise HTTPException(503, "Không kết nối được Model API đã cấu hình.")
+    try:
+        result = response.json()
+    except ValueError:
+        raise HTTPException(502, "Model API trả về JSON không hợp lệ.")
+    if response.status_code >= 400:
+        detail = result.get("detail", "Model API xử lý yêu cầu thất bại.") if isinstance(result, dict) else "Model API xử lý yêu cầu thất bại."
+        status = response.status_code if response.status_code < 500 else 502
+        raise HTTPException(status, detail)
+    if not isinstance(result, dict):
+        raise HTTPException(502, "Model API trả về cấu trúc dữ liệu không hợp lệ.")
+    return result
+
+
+def add_gateway_export_token(result: dict, owner: str) -> dict:
+    """Ký phiếu export tại gateway để không phụ thuộc secret riêng của model service."""
+    fields = (
+        "id", "time", "user", "model", "version",
+        "sepal_length", "sepal_width", "petal_length", "petal_width",
+        "result", "elapsed_ms",
+    )
+    row = {key: result[key] for key in fields if key in result}
+    if all(key in row for key in fields):
+        result["export_token"] = sign_result({**row, "saved": bool(result.get("saved"))}, owner)
+    return result
+
+
 class PredictionInput(BaseModel):
     """Schema kiểm tra 4 thông số đầu vào của hoa Iris (phải là số thực dương hữu hạn)."""
     model_config = ConfigDict(extra='forbid')
@@ -50,13 +108,21 @@ def persist_log(model, row):
 
 
 @router.post('/api/models/{model}/predict', tags=['Dự đoán'], summary='Dự đoán một mẫu Iris')
-def predict(model: str, data: PredictionInput, user=Depends(session)):
+async def predict(model: str, data: PredictionInput, x_session_token: str = Header(default='', alias='X-Session-Token'), user=Depends(session)):
     """
     Thực hiện dự đoán cho 1 mẫu dữ liệu:
     1. Chạy mô hình học máy và đo thời gian xử lý (ms).
     2. Lưu kết quả vào SQL (nếu lỗi DB vẫn trả về kết quả kèm trạng thái `saved=False`).
     3. Kiểm tra xem các thông số nhập vào có vượt quá khoảng min-max của tập huấn luyện hay không để đưa ra cảnh báo.
     """
+    check_model(model)
+    remote_url = model_api_url(model)
+    if remote_url:
+        result = await forward_model_api(remote_url, '/api/predict', data.model_dump(), x_session_token)
+        if result.get('model') != model:
+            raise HTTPException(502, 'Model API trả về sai mã mô hình.')
+        return add_gateway_export_token(result, user['owner'])
+
     estimator = require_model(model)
     values = [getattr(data, k) for k in FEATURES]
 
@@ -193,12 +259,20 @@ def parse_batch_file(data):
 
 
 @router.post('/api/models/{model}/predict-batch', tags=['Dự đoán'], summary='Dự đoán hàng loạt từ file')
-def predict_batch(model: str, data: BatchFileInput, user=Depends(session)):
+async def predict_batch(model: str, data: BatchFileInput, x_session_token: str = Header(default='', alias='X-Session-Token'), user=Depends(session)):
     """
     Thực hiện dự đoán hàng loạt (tối đa 1000 mẫu) từ file CSV, Excel hoặc JSON:
     - Dự đoán theo lô (batch vectorization) giúp tối ưu tốc độ.
     - Ghi toàn bộ kết quả vào cơ sở dữ liệu trong một lần gọi Bulk Insert.
     """
+    check_model(model)
+    remote_url = model_api_url(model)
+    if remote_url:
+        result = await forward_model_api(remote_url, '/api/predict-batch', data.model_dump(), x_session_token)
+        if result.get('model') != model:
+            raise HTTPException(502, 'Model API trả về sai mã mô hình.')
+        return result
+
     estimator = require_model(model)
     parsed = parse_batch_file(data)
     values = [[getattr(item, f) for f in FEATURES] for _, item in parsed]
