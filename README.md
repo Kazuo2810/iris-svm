@@ -1,6 +1,6 @@
 # DA1 — Hệ thống nhận diện hoa Iris với 5 mô hình SVM
 
-DA1 là ứng dụng FastAPI có giao diện web, hỗ trợ huấn luyện/đánh giá 5 cấu hình SVM, dự đoán một mẫu hoặc hàng loạt, lưu lịch sử và xuất dữ liệu. Tài khoản được xác thực qua **Shared Auth** dùng chung với các dự án khác; database nghiệp vụ của DA1 được tách riêng.
+DA1 là ứng dụng FastAPI có giao diện web, hỗ trợ huấn luyện/đánh giá 5 cấu hình SVM, dự đoán một mẫu hoặc hàng loạt, lưu lịch sử và xuất dữ liệu. Tài khoản được xác thực qua **Shared Auth** dùng chung với các dự án khác. Mục tiêu là tách database nghiệp vụ DA1 khỏi database tài khoản; trạng thái Render thực tế và phần cần di trú được ghi rõ ở mục 11.
 
 ## 1. Năm mô hình
 
@@ -152,7 +152,13 @@ python scripts/benchmark_api.py --requests 100 --model SVM
 
 Script báo p50/p95/mean latency và số request thành công/thất bại. Kết quả đo phụ thuộc máy chạy và môi trường triển khai; không dùng kết quả này thay cho benchmark tải đồng thời.
 
-## 11. Phạm vi chưa tự động hoàn tất
+## 11. Trạng thái Render đã kiểm tra ngày 30/11/2026
+
+Render hiện có một PostgreSQL resource tên `student-shared-database`, database hiện hành `database_kgqe`. Truy vấn metadata cho thấy database này đang chứa đồng thời `iris_users`, `oauth_clients`, `iris_auth_sessions` và các bảng `logs_svm*`. Vì vậy, **tài khoản Shared Auth và lịch sử DA1 hiện vẫn chung một database vật lý/database name**. Mã DA1 mới đã ngừng khai báo/tạo/sửa các bảng tài khoản, nhưng không xóa các bảng cũ và không tự di chuyển dữ liệu. PostgreSQL resource hiện có ngày hết hạn hiển thị là 18/12/2026.
+
+Muốn tách hoàn toàn cần tạo PostgreSQL/database nghiệp vụ DA1 riêng, sao lưu và di chuyển 5 bảng `logs_svm*`, rồi mới đổi `DATABASE_URL` của service `iris-app`. Chưa thực hiện bước này vì có thể ảnh hưởng lịch sử đang có và cần xác nhận lựa chọn lưu trữ/chi phí trước khi tạo resource mới. Không xóa database hiện tại.
+
+## 12. Phạm vi chưa tự động hoàn tất
 
 - Deploy phiên bản Shared Auth mới có endpoint quản trị danh sách người dùng trước khi dùng mục quản trị tài khoản trong DA1.
 - Cấu hình Render thật: database URL riêng, secrets, service URL và health checks.

@@ -2,6 +2,12 @@
 
 ## Kiến trúc đích
 
+## Kiểm tra trạng thái Render hiện tại (30/11/2026)
+
+Render đang có PostgreSQL resource `student-shared-database`, database `database_kgqe`. Metadata hiện có cả bảng `iris_users`, `oauth_clients`, `iris_auth_sessions` và `logs_svm*`; do đó database tài khoản Shared Auth và dữ liệu DA1 chưa tách vật lý. Mã DA1 đã ngừng khai báo/tạo/sửa bảng tài khoản, nhưng các bảng cũ được giữ nguyên và chưa di chuyển. PostgreSQL resource hiện hiển thị ngày hết hạn 18/12/2026.
+
+Để tách hoàn toàn, cần tạo DB nghiệp vụ DA1 riêng, sao lưu/di chuyển 5 bảng lịch sử, rồi đổi `DATABASE_URL` của `iris-app`. Không đổi URL trước khi có bản sao lưu và kế hoạch chuyển dữ liệu. Chưa tạo DB mới hoặc thay URL ở bước này.
+
 - Shared Auth: giữ nguyên service hiện tại `https://shared-auth-1cvp.onrender.com` và database tài khoản của nó.
 - DA1: một PostgreSQL nghiệp vụ riêng, chỉ lưu lịch sử dự đoán và dữ liệu DA1.
 - `iris-web-svm`: giao diện, API tổng hợp và 5 mô hình ở chế độ tích hợp.
