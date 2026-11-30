@@ -88,7 +88,7 @@ def public_log(row: dict) -> dict:
 
 
 # --- 4. CẤU HÌNH KẾT NỐI & XÁC THỰC VỚI DỊCH VỤ IDP ---
-JWT_SECRET = os.getenv("JWT_SECRET", "CHANGE_THIS_TO_A_LONG_RANDOM_SECRET")
+JWT_SECRET = os.getenv("JWT_SECRET", "").strip()
 JWT_ALGORITHM = "HS256"
 IDP_ISSUER = os.getenv("IDP_ISSUER", "http://127.0.0.1:8001").rstrip("/")
 AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", "http://127.0.0.1:8001").rstrip("/")
@@ -117,6 +117,8 @@ def session(x_session_token: str = Header(default='')) -> dict:
     2. Nguồn phát hành (iss) khớp với IDP_ISSUER và đối tượng nhận (aud) khớp với OAUTH_CLIENT_ID.
     3. Token có chứa quyền 'iris:access' (OAUTH_REQUIRED_SCOPE) hay không.
     """
+    if not JWT_SECRET:
+        raise HTTPException(503, 'Web Service chưa cấu hình JWT_SECRET để xác minh Shared Auth.')
     if not x_session_token:
         raise HTTPException(401, 'Vui lòng đăng nhập.')
     try:
