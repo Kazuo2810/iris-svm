@@ -66,6 +66,28 @@ async def call_idp(path: str, payload: dict):
         raise HTTPException(503, 'Không kết nối được Trung tâm Xác thực Danh tính.')
 
 
+@router.get('/api/auth/health', tags=['Hệ thống'], summary='Kiểm tra kết nối Shared Auth')
+async def auth_health():
+    """Kiểm tra IdP có phản hồi hay không; không tiết lộ secret hoặc token."""
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(f"{AUTH_SERVICE_URL}/health")
+        response.raise_for_status()
+        return {
+            "status": "ok",
+            "idp_reachable": True,
+            "issuer": IDP_ISSUER,
+            "client_id": OAUTH_CLIENT_ID,
+        }
+    except (httpx.HTTPError, ValueError):
+        return {
+            "status": "degraded",
+            "idp_reachable": False,
+            "issuer": IDP_ISSUER,
+            "client_id": OAUTH_CLIENT_ID,
+        }
+
+
 @router.post('/api/auth/register', status_code=201, tags=['Tài khoản'], summary='Đăng ký tài khoản qua IdP')
 async def register(data: RegisterInput):
     """Chuyển tiếp thông tin đăng ký tài khoản sang IdP."""
