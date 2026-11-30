@@ -115,7 +115,7 @@ $env:MODEL_KEY="SVM_RBF"
 python -m uvicorn model_api:app --reload --port 8001
 ```
 
-Endpoints: `GET /health`, `GET /api/model`, `POST /api/predict`, `POST /api/predict-batch`. API độc lập chỉ nạp model được chọn và dùng cùng DA1 database cùng Shared Auth. Đây là khả năng của mã nguồn; cần tạo service riêng trên Render và cấu hình client/secret phù hợp trước khi gọi là đã triển khai độc lập production.
+Endpoints: `GET /health`, `GET /api/model`, `POST /api/predict`, `POST /api/predict-batch`. API độc lập chỉ nạp model được chọn và dùng cùng DA1 database cùng Shared Auth. Gateway của `app.py` hỗ trợ định tuyến dự đoán tới các API này bằng biến `MODEL_API_URLS` (JSON map model → URL); không cấu hình URL thì app dùng chế độ tích hợp. Đây là khả năng của mã nguồn; cần tạo service riêng trên Render và khai báo URL trước khi gọi là đã triển khai độc lập production.
 
 ## 8. Render
 

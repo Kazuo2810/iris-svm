@@ -39,3 +39,5 @@ services:
         value: "30"
       - key: DB_POOL_RECYCLE
         value: "1800"
+      - key: MODEL_API_URLS
+        sync: false

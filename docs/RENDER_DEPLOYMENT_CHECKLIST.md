@@ -68,7 +68,9 @@ Mỗi service chạy cùng repository, cùng PostgreSQL DA1, nhưng chỉ nạp 
 
 Mỗi service cần các biến `MODEL_KEY`, `DATABASE_URL`, `JWT_SECRET`, `IDP_ISSUER`, `OAUTH_CLIENT_ID`, `OAUTH_REQUIRED_SCOPE`. Chỉ triển khai sau khi Shared Auth đã đăng ký client phù hợp và đã có secret tương ứng. Có thể dùng client `iris-app` hiện tại trong giai đoạn đầu nếu chính sách Shared Auth cho phép cùng một client phục vụ các API nội bộ; thiết kế tốt hơn là client riêng từng API. Không tạo thêm Shared Auth/database cho các model.
 
-Hiện tại `model_api.py` cung cấp API độc lập và lưu vào database DA1; giao diện chính vẫn có thể chạy chế độ tích hợp. Việc tạo service trên Render là bước vận hành riêng, không tự xảy ra khi push GitHub.
+Hiện tại `model_api.py` cung cấp API độc lập và lưu vào database DA1. Gateway DA1 hỗ trợ chuyển tiếp dự đoán đơn/hàng loạt qua `MODEL_API_URLS`; nếu biến này là `{}` hoặc không có URL cho model, model đó chạy ở chế độ tích hợp. Việc tạo service trên Render là bước vận hành riêng, không tự xảy ra khi push GitHub.
+
+Sau khi tạo từng service, thêm URL vào `MODEL_API_URLS` của `iris-app`, ví dụ `{"SVM":"https://<SVM-SERVICE>.onrender.com","SVM_RBF":"https://<RBF-SERVICE>.onrender.com"}`. Mỗi Model API đặt `MODEL_KEY` tương ứng, `DATABASE_URL` của DA1, `JWT_SECRET` và `IDP_ISSUER` giống cấu hình token của Shared Auth, `OAUTH_CLIENT_ID=iris-app`, `OAUTH_REQUIRED_SCOPE=iris:access`. Không đặt client secret trong trình duyệt. Bắt đầu với một model service, kiểm tra dự đoán/lịch sử, rồi mới thêm các model còn lại.
 
 ## Checklist trước khi deploy
 

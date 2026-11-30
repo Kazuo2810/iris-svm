@@ -6,6 +6,7 @@ DA1 giữ một giao diện web chính và một Shared Identity Provider dùng 
 
 - **Chế độ tích hợp:** chạy `uvicorn app:app`; web service nạp các mô hình sẵn có và định tuyến theo `/api/models/{model}/...`.
 - **Chế độ service độc lập:** chạy `uvicorn model_api:app` với `MODEL_KEY` chỉ định một mô hình. Service chỉ nạp artifact của mô hình đó, có health check và API dự đoán riêng.
+- **Gateway:** cấu hình `MODEL_API_URLS` trên Web Service chính để `/api/models/{model}/predict` và `/predict-batch` chuyển tiếp tới Model API tương ứng. Nếu không có URL cho model, gateway giữ chế độ tích hợp cũ.
 
 Không cần tạo năm service ngay lập tức. Chỉ tách service khi cần mở rộng, cô lập tài nguyên hoặc cập nhật mô hình độc lập.
 
@@ -84,6 +85,14 @@ Các endpoint dự đoán yêu cầu JWT hợp lệ do Shared Auth cấp, gửi 
 - `OAUTH_REQUIRED_SCOPE`: scope bắt buộc, ví dụ `iris:access`.
 
 Không đặt secret trong HTML, JavaScript, Git hoặc log. Không tạo IdP thứ hai trong từng model service.
+
+Trên Web Service chính, `MODEL_API_URLS` là JSON object ánh xạ model sang URL, ví dụ:
+
+```json
+{"SVM":"https://iris-model-svm.onrender.com","SVM_RBF":"https://iris-model-rbf.onrender.com"}
+```
+
+Chỉ khai báo những service đã deploy. Mỗi Model API phải xác minh được JWT của `iris-app` và dùng cùng `DATABASE_URL` nghiệp vụ DA1 để lịch sử vẫn tập trung. Gateway chuyển tiếp `X-Session-Token`; nếu Model API lỗi, gateway trả lỗi thay vì tự chạy local và vô tình ghi lịch sử trùng.
 
 ## 6. Database
 
