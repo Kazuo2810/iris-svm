@@ -52,6 +52,12 @@ if origins:
 
 @app.on_event("startup")
 def startup():
+    # Model API phải dùng đúng database nghiệp vụ DA1 và cùng khóa xác minh JWT
+    # với Shared Auth. Không cho phép âm thầm rơi về SQLite cục bộ.
+    if not os.getenv("DATABASE_URL", "").strip():
+        raise RuntimeError("Model API cần DATABASE_URL trỏ tới database da1_database.")
+    if not os.getenv("JWT_SECRET", "").strip():
+        raise RuntimeError("Model API cần JWT_SECRET trùng với khóa do Shared Auth sử dụng.")
     db.init_db()
 
 
