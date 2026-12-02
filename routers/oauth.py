@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 router = APIRouter()
 AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", "https://shared-auth-1cvp.onrender.com").rstrip("/")
@@ -93,7 +93,8 @@ async def oauth_revoke(request: Request):
                     headers={"X-Client-ID": CLIENT_ID, "X-Client-Secret": CLIENT_SECRET})
         except httpx.RequestError:
             raise HTTPException(503, "Không thể thông báo thu hồi phiên tới Shared Auth.")
-    response = RedirectResponse("/", status_code=200)
+    # Frontend gọi endpoint này bằng fetch() và đọc JSON; không trả redirect/HTML.
+    response = JSONResponse({"status": "ok", "message": "Đã kết thúc phiên đăng nhập."})
     response.delete_cookie(ACCESS_COOKIE, path=COOKIE_PATH)
     response.delete_cookie(CSRF_COOKIE, path=COOKIE_PATH)
     return response
