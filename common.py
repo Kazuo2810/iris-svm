@@ -120,13 +120,13 @@ def session(request: Request, x_session_token: str = Header(default='')) -> dict
     if not JWT_SECRET:
         raise HTTPException(503, 'Web Service chưa cấu hình JWT_SECRET để xác minh Shared Auth.')
     x_session_token = x_session_token or request.cookies.get('iris_access_token', '')
+    if not x_session_token:
+        raise HTTPException(401, 'Vui lòng đăng nhập.')
     if request.method not in ('GET', 'HEAD', 'OPTIONS'):
         csrf_cookie = request.cookies.get('iris_csrf_token', '')
         csrf_header = request.headers.get('X-CSRF-Token', '')
         if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
             raise HTTPException(403, 'CSRF token không hợp lệ.')
-    if not x_session_token:
-        raise HTTPException(401, 'Vui lòng đăng nhập.')
     try:
         payload = jwt.decode(
             x_session_token,
