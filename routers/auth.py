@@ -34,13 +34,6 @@ class RegisterInput(BaseModel):
         return value
 
 
-class LoginInput(BaseModel):
-    """Schema dữ liệu đăng nhập."""
-    model_config = ConfigDict(extra='forbid')
-    username: str = Field(min_length=3, max_length=80)
-    password: str = Field(min_length=1, max_length=128)
-
-
 async def call_idp(path: str, payload: dict):
     """
     Hàm tiện ích bất đồng bộ gửi HTTP POST request tới dịch vụ IdP bên ngoài.
@@ -94,12 +87,6 @@ async def register(data: RegisterInput):
     return await call_idp('/api/auth/register', data.model_dump())
 
 
-@router.post('/api/auth/login', tags=['Tài khoản'], summary='Đăng nhập qua IdP')
-async def login(data: LoginInput):
-    """Chuyển tiếp thông tin đăng nhập sang IdP để nhận token truy cập."""
-    return await call_idp('/api/auth/login', data.model_dump())
-
-
 @router.get('/api/auth/me', tags=['Tài khoản'], summary='Thông tin tài khoản hiện tại')
 def auth_me(who=Depends(session)):
     """Giải mã session/token hiện tại và trả về thông tin hồ sơ người dùng đang đăng nhập."""
@@ -114,7 +101,3 @@ def auth_me(who=Depends(session)):
     }
 
 
-@router.post('/api/auth/logout', tags=['Tài khoản'], summary='Đăng xuất')
-def logout():
-    """Endpoint thông báo đăng xuất (việc xóa token được xử lý ở phía client)."""
-    return {'message': 'Đã đăng xuất.'}

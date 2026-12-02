@@ -16,6 +16,7 @@ CLIENT_SECRET = os.getenv("OAUTH_CLIENT_SECRET", "")
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "1" if os.getenv("RENDER") else "0") == "1"
 ACCESS_COOKIE = "iris_access_token"
+CSRF_COOKIE = "iris_csrf_token"
 PKCE_STATE_COOKIE = "iris_oauth_state"
 PKCE_VERIFIER_COOKIE = "iris_oauth_verifier"
 COOKIE_PATH = "/"
@@ -73,7 +74,9 @@ async def oauth_callback(request: Request, code: str = "", state: str = "", erro
         raise HTTPException(502, "Shared Auth không trả access token hợp lệ.")
     max_age = max(60, int(token_data.get("expires_in", 3600)))
     response = RedirectResponse(PUBLIC_BASE_URL + "/", status_code=303)
+    csrf = secrets.token_urlsafe(32)
     response.set_cookie(ACCESS_COOKIE, access_token, max_age=max_age, httponly=True, secure=COOKIE_SECURE, samesite="lax", path=COOKIE_PATH)
+    response.set_cookie(CSRF_COOKIE, csrf, max_age=max_age, httponly=False, secure=COOKIE_SECURE, samesite="lax", path=COOKIE_PATH)
     response.delete_cookie(PKCE_STATE_COOKIE, path=COOKIE_PATH)
     response.delete_cookie(PKCE_VERIFIER_COOKIE, path=COOKIE_PATH)
     return response
@@ -92,6 +95,7 @@ async def oauth_revoke(request: Request):
             raise HTTPException(503, "Không thể thông báo thu hồi phiên tới Shared Auth.")
     response = RedirectResponse("/", status_code=200)
     response.delete_cookie(ACCESS_COOKIE, path=COOKIE_PATH)
+    response.delete_cookie(CSRF_COOKIE, path=COOKIE_PATH)
     return response
 
 
