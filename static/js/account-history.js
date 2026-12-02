@@ -23,19 +23,17 @@
         // Kiểm tra biểu mẫu, gửi đăng ký/đăng nhập và lưu token phiên mới.
         async function submitIrisAuth() {
             const form = $('iris-auth-form'); if (!form.reportValidity()) return;
-            const status = $('auth-status'), button = $('auth-submit'); if (button.disabled) return;
-            const mode = irisAuthMode; button.disabled = true; $('auth-switch-button').disabled = true; status.textContent = 'Đang xử lý…';
+            if (irisAuthMode === 'login') { window.location.assign('/oauth/login'); return; }
+            const status = $('auth-status'), button = $('auth-submit');
+            if (button.disabled) return;
+            button.disabled = true; $('auth-switch-button').disabled = true; status.textContent = 'Đang đăng ký tài khoản tại Shared Auth…';
             try {
-                const username = $('username-input').value.trim().toLowerCase(), password = $('auth-password').value;
-                const payload = { username, password };
-                if (mode === 'register') {
-                    if (password !== $('confirm-password').value) throw Error('Hai mật khẩu chưa khớp.');
-                    payload.name = $('register-name').value.trim(); if (!payload.name) throw Error('Vui lòng nhập họ và tên.');
-                }
-                const result = await request('/api/auth/' + (mode === 'register' ? 'register' : 'login'), { method: 'POST', body: JSON.stringify(payload) });
-                clearIrisSession(); token = result.token; currentUser = result.user.name; currentAccount = result.user; localStorage.setItem('iris_sql_session_token', token);
-                renderIrisAccount(); closeIrisAuth(); changeModel(false);
-                if ($('sec-history').classList.contains('active')) loadLogs(1);
+                const password = $('auth-password').value;
+                if (password !== $('confirm-password').value) throw Error('Hai mật khẩu chưa khớp.');
+                const payload = { username: $('username-input').value.trim().toLowerCase(), password, name: $('register-name').value.trim() };
+                if (!payload.name) throw Error('Vui lòng nhập họ và tên.');
+                await request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) });
+                window.location.assign('/oauth/login');
             } catch (error) { status.textContent = error.message; }
             finally { button.disabled = false; $('auth-switch-button').disabled = false; }
         }

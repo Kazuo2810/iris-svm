@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
 
 from common import ROOT, db
-from routers import auth, admin, predictions, models, history, exports, pages
+from routers import auth, admin, predictions, models, history, exports, pages, oauth
 
 
 @asynccontextmanager
@@ -83,7 +83,8 @@ async def sql_error(request, exc):
 
 # Nạp toàn bộ các router chức năng vào ứng dụng chính
 for api_router in (
-    auth.router,         # Đăng ký, đăng nhập, thông tin người dùng
+    oauth.router,        # OAuth 2.0 Authorization Code + PKCE với Shared Auth
+    auth.router,         # Đăng ký, thông tin người dùng
     admin.router,        # Quản trị hệ thống và tài khoản
     predictions.router,  # Dự đoán loài hoa Iris đơn lẻ và hàng loạt
     models.router,       # Xem chỉ số đánh giá và biểu đồ trực quan mô hình

@@ -5,7 +5,7 @@
         // Giao diện được phục vụ cùng FastAPI. Nếu tách host, khai báo window.IRIS_API_BASE trước script này.
         // Thay đổi thành URL thực tế của dịch vụ Auth và dịch vụ Iris của bạn trên Render
         // Cấu hình URL của dịch vụ xác thực độc lập bạn vừa deploy trên Render ở Web Service 1
-        const AUTH_API_BASE = 'https://iris-auth-service.onrender.com';
+        const AUTH_API_BASE = ''; // Shared Auth được gọi qua OAuth từ backend.
 
         // URL của ứng dụng Iris chính
         // Để trống nếu HTML được phục vụ cùng FastAPI
@@ -25,7 +25,7 @@
         let currentUser = '';
         let currentAccount = null;
         let adminUserPage = 1, adminLogPage = 1, adminRequestVersion = 0;
-        let token = localStorage.getItem('iris_sql_session_token') || '';
+        let token = ''; // Access token nằm trong HttpOnly cookie.
         let currentModel = location.pathname.split('/')[2] || 'SVM';
         if (!names[currentModel]) currentModel = 'SVM';
         let epoch = 0, report = null, dataset = null, prediction = null, logPage = 1, logTotal = 0, visibleLogs = [];
@@ -39,7 +39,7 @@
             const timeout = setTimeout(() => controller.abort(), 45000);
             const { binary = false, ...rest } = options;
             try {
-                const response = await fetch(API_BASE + path, { ...rest, signal: controller.signal, headers: { ...(token ? { 'X-Session-Token': token } : {}), ...(rest.body ? { 'Content-Type': 'application/json' } : {}), ...rest.headers } });
+                const response = await fetch(API_BASE + path, { ...rest, signal: controller.signal, credentials: 'same-origin', headers: { ...(rest.body ? { 'Content-Type': 'application/json' } : {}), ...rest.headers } });
                 if (!response.ok) {
                     let message = `Yêu cầu thất bại (HTTP ${response.status}).`;
                     try { const data = await response.json(); message = typeof data.detail === 'string' ? data.detail : message; } catch { }
@@ -78,7 +78,7 @@
             epoch++; logEpoch++; adminRequestVersion++; cancelRequests(); currentUser = ''; currentAccount = null; token = '';
             $('admin-users-table').replaceChildren(); $('admin-logs-table').replaceChildren(); syncAdminSelection(); message('admin-delete-status', '');
             if ($('sec-admin').classList.contains('active')) switchTab('intro');
-            localStorage.removeItem('iris_sql_session_token');
+            token = '';
             resetBatchResult();
             resetResult(); visibleLogs = []; logPage = 1; logTotal = 0;
             $('history-tbody').replaceChildren();
@@ -88,7 +88,7 @@
         }
         // Đăng xuất ở backend rồi dọn phiên trình duyệt; giữ thông báo nếu lỗi.
         async function logout() {
-            try { await request('/api/auth/logout', { method: 'POST' }); clearIrisSession(); }
+            try { await request('/api/auth/logout', { method: 'POST' }); clearIrisSession(); window.location.assign('/oauth/logout'); }
             catch (error) { alert('Chưa đăng xuất được: ' + error.message); }
         }
         // Đổi sáng/tối, lưu lựa chọn và vẽ lại biểu đồ theo màu giao diện.

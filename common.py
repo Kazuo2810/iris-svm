@@ -18,7 +18,7 @@ import csv
 import httpx
 import joblib
 import jwt
-from fastapi import FastAPI, HTTPException, Header, Depends, Query
+from fastapi import FastAPI, HTTPException, Header, Depends, Query, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
@@ -109,7 +109,7 @@ def public_user(row: dict) -> dict:
     return {**{key: row[key] for key in ('id', 'username', 'name')}, 'is_admin': bool(row.get('is_admin', False))}
 
 
-def session(x_session_token: str = Header(default='')) -> dict:
+def session(request: Request, x_session_token: str = Header(default='')) -> dict:
     """Dependency xác thực người dùng qua header 'X-Session-Token' (chứa JWT).
 
     Kiểm tra:
@@ -119,6 +119,7 @@ def session(x_session_token: str = Header(default='')) -> dict:
     """
     if not JWT_SECRET:
         raise HTTPException(503, 'Web Service chưa cấu hình JWT_SECRET để xác minh Shared Auth.')
+    x_session_token = x_session_token or request.cookies.get('iris_access_token', '')
     if not x_session_token:
         raise HTTPException(401, 'Vui lòng đăng nhập.')
     try:
