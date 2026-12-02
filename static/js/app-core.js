@@ -39,6 +39,8 @@
             const timeout = setTimeout(() => controller.abort(), 45000);
             const { binary = false, ...rest } = options;
             try {
+                const csrfCookie = document.cookie.split('; ').find(x => x.startsWith('iris_csrf_token='));
+                const csrfToken = csrfCookie ? decodeURIComponent(csrfCookie.slice('iris_csrf_token='.length)) : '';
                 const response = await fetch(API_BASE + path, { ...rest, signal: controller.signal, credentials: 'same-origin', headers: { ...(rest.body ? { 'Content-Type': 'application/json' } : {}), ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), ...rest.headers } });
                 if (!response.ok) {
                     let message = `Yêu cầu thất bại (HTTP ${response.status}).`;

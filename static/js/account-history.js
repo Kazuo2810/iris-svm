@@ -15,7 +15,6 @@
         }
         // Xác minh token đã lưu; phục hồi tài khoản hoặc dọn token hết hạn.
         async function restoreIrisSession() {
-            if (!token) { renderIrisAccount(); return; }
             const initialToken = token;
             try { const result = await request('/api/auth/me'); if (token !== initialToken) return; currentUser = result.user.name; currentAccount = result.user; renderIrisAccount(); if ($('sec-history').classList.contains('active')) loadLogs(1); }
             catch (error) { if (token !== initialToken) return; if (error.status === 401) { clearIrisSession(); } else { message('history-status', 'Chưa xác minh được phiên đăng nhập: ' + error.message, true); } }
