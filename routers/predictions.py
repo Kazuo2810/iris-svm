@@ -27,14 +27,15 @@ def model_api_url(model: str) -> str | None:
     return value.rstrip("/")
 
 
-async def forward_model_api(base_url: str, endpoint: str, payload: dict, token: str) -> dict:
+async def forward_model_api(base_url: str, endpoint: str, payload: dict, token: str, csrf_cookie: str = "", csrf_header: str = "") -> dict:
     """Chuyển tiếp request đến model service và chuẩn hóa lỗi upstream."""
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=5.0)) as client:
             response = await client.post(
                 f"{base_url}{endpoint}",
                 json=payload,
-                headers={"X-Session-Token": token},
+                headers={"X-Session-Token": token, "X-CSRF-Token": csrf_header},
+                cookies={"iris_csrf_token": csrf_cookie} if csrf_cookie else None,
             )
     except httpx.TimeoutException:
         raise HTTPException(504, "Model API xử lý quá thời gian.")
@@ -108,7 +109,7 @@ def persist_log(model, row):
 
 
 @router.post('/api/models/{model}/predict', tags=['Dự đoán'], summary='Dự đoán một mẫu Iris')
-async def predict(model: str, data: PredictionInput, x_session_token: str = Header(default='', alias='X-Session-Token'), user=Depends(session)):
+async def predict(model: str, data: PredictionInput, request: Request, x_session_token: str = Header(default='', alias='X-Session-Token'), user=Depends(session)):
     """
     Thực hiện dự đoán cho 1 mẫu dữ liệu:
     1. Chạy mô hình học máy và đo thời gian xử lý (ms).
@@ -118,7 +119,11 @@ async def predict(model: str, data: PredictionInput, x_session_token: str = Head
     check_model(model)
     remote_url = model_api_url(model)
     if remote_url:
-        result = await forward_model_api(remote_url, '/api/predict', data.model_dump(), x_session_token)
+        result = await forward_model_api(
+            remote_url, '/api/predict', data.model_dump(), x_session_token,
+            request.cookies.get('iris_csrf_token', ''),
+            request.headers.get('X-CSRF-Token', ''),
+        )
         if result.get('model') != model:
             raise HTTPException(502, 'Model API trả về sai mã mô hình.')
         return add_gateway_export_token(result, user['owner'])
