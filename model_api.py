@@ -99,6 +99,7 @@ def model_info():
 
 
 @app.post("/api/predict", tags=["Dự đoán"])
+@app.post("/predict", tags=["Dự đoán"])
 def predict(data: PredictionInput, user=Depends(session)):
     estimator = require_model(MODEL_KEY)
     from train import FEATURES
