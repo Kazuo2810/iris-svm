@@ -119,8 +119,12 @@ async def predict(model: str, data: PredictionInput, request: Request, x_session
     check_model(model)
     remote_url = model_api_url(model)
     if remote_url:
+        # Access token được giữ trong HttpOnly cookie; trình duyệt không đọc/gửi
+        # token qua JavaScript header. Gateway phải lấy cookie rồi chuyển tiếp
+        # sang Model API bằng X-Session-Token.
+        session_token = x_session_token or request.cookies.get('iris_access_token', '')
         result = await forward_model_api(
-            remote_url, '/api/predict', data.model_dump(), x_session_token,
+            remote_url, '/api/predict', data.model_dump(), session_token,
             request.cookies.get('iris_csrf_token', ''),
             request.headers.get('X-CSRF-Token', ''),
         )
