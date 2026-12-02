@@ -22,14 +22,15 @@ claims={'iss':'https://test-idp.example','aud':'iris-app','client_id':'iris-app'
 'scope':['iris:access'],'sub':'test-user','username':'test-user','name':'Test User',
 'is_admin':False,'iat':now,'exp':now+120}
 token=jwt.encode(claims,secret,algorithm='HS256')
-headers={'X-Session-Token':token}
+headers={'X-Session-Token':token, 'X-CSRF-Token':'test-csrf'}
+cookies={'iris_csrf_token':'test-csrf'}
 payload={'sepal_length':5.1,'sepal_width':3.5,'petal_length':1.4,'petal_width':0.2}
 with TestClient(model_api.app) as client:
  assert client.get('/health').status_code==200
  assert client.post('/predict',json=payload).status_code==401
- assert client.post('/predict',json={},headers=headers).status_code==422
+ assert client.post('/predict',json={},headers=headers,cookies=cookies).status_code==422
  for path in ['/predict','/api/predict']:
-  result=client.post(path,json=payload,headers=headers)
+  result=client.post(path,json=payload,headers=headers,cookies=cookies)
   assert result.status_code==200,result.text
   assert result.json()['prediction']=='setosa'
   assert result.json()['saved'] is True
@@ -37,7 +38,7 @@ with TestClient(model_api.app) as client:
   assert connection.execute(select(func.count()).select_from(model_api.db.logs['SVM_RBF'])).scalar_one()==2
  claims['aud']='other-app'
  bad=jwt.encode(claims,secret,algorithm='HS256')
- assert client.post('/predict',json=payload,headers={'X-Session-Token':bad}).status_code==401
+ assert client.post('/predict',json=payload,headers={**headers,'X-Session-Token':bad},cookies=cookies).status_code==401
 '''
     result = subprocess.run([sys.executable, '-c', code], env=env,
                             cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=60)
