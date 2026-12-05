@@ -34,7 +34,12 @@
                     onclick="if(window.switchTab){event.preventDefault();switchTab('compare')}" id="tab-compare">So sánh
                     5 model</a>
             </div>
-            <div class="user-profile" id="user-profile"></div>
+            <div class="user-profile" id="user-profile">
+                <form action="/oauth/login" method="get" style="display:flex;gap:inherit">
+                    <button type="submit">Đăng nhập</button>
+                    <button type="submit" title="Chọn Đăng ký trên trang Shared Auth">Đăng ký</button>
+                </form>
+            </div>
             <div id="system-status" role="status">Đang kiểm tra hệ thống…</div>
         </div>
     </nav>
@@ -348,9 +353,9 @@
             <div id="comparison" class="table-responsive"></div>
         </div>
     </section>
-    <script src="/static/js/app-core.js" defer></script>
-    <script src="/static/js/intro.js" defer></script>
-    <script src="/static/js/account-history.js" defer></script>
+    <script src="/static/js/app-core.js?v=oauth-entry-2" defer></script>
+    <script src="/static/js/intro.js?v=oauth-entry-2" defer></script>
+    <script src="/static/js/account-history.js?v=oauth-entry-2" defer></script>
 </body>
 
 </html>
