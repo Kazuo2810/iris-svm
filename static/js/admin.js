@@ -29,7 +29,7 @@ async function request(url, options) {
  const csrfCookie = document.cookie.split("; ").find(value => value.startsWith("iris_csrf_token="));
  const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice("iris_csrf_token=".length)) : "";
  const headers = {...options?.headers};
- if (csrf && options?.method === "DELETE") headers["X-CSRF-Token"] = csrf;
+ if (csrf && ["DELETE", "POST"].includes(options?.method)) headers["X-CSRF-Token"] = csrf;
  const response = await fetch(url, {cache: "no-store", ...options, headers});
  if (response.status === 401) window.location.assign("/oauth/login");
  const data = await response.json();
@@ -132,6 +132,12 @@ async function load(kind, page) {
   state.page = page;
   if (kind === "logs") canDelete = true;
   render(kind, data.items);
+  if (kind === "users") {
+   const admins = data.items.filter(account => account.is_admin === true).length;
+   window.dispatchEvent(new CustomEvent("admin:accounts", {
+    detail: {total: data.total, admins, members: data.items.length - admins},
+   }));
+  }
   if (kind === "logs") updateDelete();
   $(kind + "-status").textContent = data.total + " bản ghi" +
    (kind === "logs" && !canDelete ? " · CSDL đang cấp quyền xem." : "");
@@ -170,5 +176,18 @@ $("delete-logs").onclick = async () => {
  } finally {
   deleting = false;
   updateDelete();
+ }
+};
+
+
+$("admin-logout").onclick = async event => {
+ const button = event.currentTarget;
+ button.disabled = true;
+ try {
+  await request("/api/auth/logout", {method: "POST"});
+  window.location.assign("/oauth/logout");
+ } catch (error) {
+  $("users-status").textContent = error.message;
+  button.disabled = false;
  }
 };

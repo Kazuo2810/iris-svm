@@ -4,26 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quản trị · DA1 Iris</title>
-<link rel="stylesheet" href="/static/css/admin.css?v=2">
-<script src="/static/js/admin.js?v=2" defer></script>
+<script src="/static/js/admin-appearance.js?v=1"></script>
+<link rel="stylesheet" href="/static/css/admin.css?v=layout-3">
+<script src="/static/js/admin.js?v=layout-3" defer></script>
 </head>
-<body>
-<div class="layout">
- <aside class="sidebar">
-  <a class="brand" href="/admin"><span class="brand-mark" aria-hidden="true">I</span><span>DA1 Iris<small>Quản trị</small></span></a>
-  <nav aria-label="Điều hướng quản trị">
-   <a href="#accounts">Tài khoản</a>
+<body data-project="DA1">
+<div class="admin-shell">
+ <aside class="admin-sidebar">
+  <a class="admin-brand" href="/admin"><span class="admin-mark" aria-hidden="true">01</span>DA1</a>
+  <nav class="admin-nav" aria-label="Điều hướng quản trị">
+   <a href="#overview">Quản trị</a>
+   <a href="#accounts">Tài khoản Shared Auth</a>
    <a href="#predictions">Lịch sử dự đoán</a>
   </nav>
-  <a class="back" href="/">← Về ứng dụng Iris</a>
+  <button class="admin-logout" id="admin-logout" type="button">↪ Đăng xuất</button>
  </aside>
- <main id="main">
-  <header class="page-header">
-   <h1>Quản trị Iris</h1>
-   <p>Tra cứu tài khoản Shared Auth và lịch sử dự đoán.</p>
+ <main class="admin-content" id="overview">
+  <header class="admin-header">
+   <div><a class="admin-back" href="/">← Về DA1</a><h1>Quản trị Iris · DA1</h1></div>
+   <div class="admin-theme" role="group" aria-label="Chế độ hiển thị">
+    <button type="button" aria-pressed="false" data-set-admin-theme="light">☀ Sáng</button>
+    <button type="button" aria-pressed="false" data-set-admin-theme="dark">☾ Tối</button>
+   </div>
   </header>
   <section id="accounts" aria-labelledby="users-title">
    <header class="section-header"><h2 id="users-title">Tài khoản Shared Auth</h2><p id="users-status" role="status"></p></header>
+   <div class="admin-metrics" hidden>
+    <div class="admin-metric"><span class="metric-icon" aria-hidden="true">Σ</span><span>Tài khoản khớp bộ lọc<strong data-metric="total">—</strong></span></div>
+    <div class="admin-metric"><span class="metric-icon" aria-hidden="true">Q</span><span>Quản trị viên trên trang<strong data-metric="admins">—</strong></span></div>
+    <div class="admin-metric"><span class="metric-icon" aria-hidden="true">N</span><span>Người dùng trên trang<strong data-metric="members">—</strong></span></div>
+   </div>
    <form id="users-form" class="filters">
     <label>Tên đăng nhập hoặc họ tên<input type="search" name="search" maxlength="80" placeholder="Nhập tên tài khoản"></label>
     <button>Tìm tài khoản</button>
