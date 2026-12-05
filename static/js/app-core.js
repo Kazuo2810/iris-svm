@@ -67,14 +67,7 @@
         }
         // Cập nhật khu vực tài khoản trên thanh điều hướng.
         function updateProfileUI() { renderIrisAccount(); }
-        // Mở hộp đăng nhập khi chức năng yêu cầu xác thực.
-        function showLoginModal() { openIrisAuth('login'); }
-        // Đóng hộp xác thực qua hàm dùng chung.
-        function closeLoginModal() { closeIrisAuth(); }
-        // Nhấn Enter để gửi biểu mẫu xác thực với kiểm tra hợp lệ.
-        function handleLoginKey(e) { if (e.key === 'Enter') { e.preventDefault(); $('iris-auth-form').requestSubmit(); } }
-        // Giữ tên hàm tương thích; chuyển xử lý sang submitIrisAuth.
-        async function login() { return submitIrisAuth(); }
+        function startIrisLogin() { window.location.assign('/oauth/login'); }
         // Xóa phiên cục bộ, hủy yêu cầu cũ và dọn dữ liệu riêng của tài khoản.
         function clearIrisSession() {
             epoch++; logEpoch++; adminRequestVersion++; cancelRequests(); currentUser = ''; currentAccount = null; token = '';
@@ -154,7 +147,7 @@
         function resetBatchResult() { batchResult = null; $('batch-results').replaceChildren(); $('batch-download').disabled = true; message('batch-status', ''); }
         // Đọc CSV/XLSX/JSON dưới 5 MB, gửi Base64 và hiển thị dự đoán từng dòng.
         async function submitBatchPrediction() {
-            if (!currentUser) { showLoginModal(); return; }
+            if (!currentUser) { startIrisLogin(); return; }
             const file = $('batch-file').files[0], button = $('batch-submit');
             if (button.disabled) return;
             if (!file) { message('batch-status', 'Hãy chọn file cần dự đoán.', true); return; }
@@ -184,7 +177,7 @@
         }
         // Kiểm tra bốn số dương; dự đoán đơn, ảnh loài, cảnh báo và trạng thái lưu.
         async function submitPrediction() {
-            if (!currentUser) { showLoginModal(); return; }
+            if (!currentUser) { startIrisLogin(); return; }
             const values = shortIds.map(id => Number($(id + '_input').value));
             if (values.some(v => !Number.isFinite(v) || v <= 0)) { message('prediction-error', 'Hãy nhập đủ 4 số đo hữu hạn, lớn hơn 0.', true); return; }
             const payload = Object.fromEntries(features.map((f, i) => [f, values[i]])), e = epoch, m = currentModel;
@@ -249,7 +242,7 @@
         function download(blob, name) { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
         // Xuất lịch sử Excel theo bộ lọc hoặc toàn bộ lịch sử tài khoản.
         async function exportToExcel(all = false) {
-            if (!currentUser) { showLoginModal(); return; }
+            if (!currentUser) { startIrisLogin(); return; }
             try { download(await request('/api/export?' + filters(all), { binary: true }), all ? 'Iris_tat_ca.xlsx' : 'Iris_theo_bo_loc.xlsx'); }
             catch (error) { message('history-status', error.message, true); }
         }
