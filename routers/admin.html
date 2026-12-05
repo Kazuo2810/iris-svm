@@ -3,41 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quản trị · DA1</title>
-<link rel="stylesheet" href="/static/admin.css?v=1">
-<script src="/static/js/admin.js?v=1" defer></script>
+<title>Quản trị · DA1 Iris</title>
+<link rel="stylesheet" href="/static/css/admin.css?v=2">
+<script src="/static/js/admin.js?v=2" defer></script>
 </head>
-<body data-project="DA1">
-<header><a href="/">← Về DA1</a><h1>Quản trị DA1</h1></header>
-<main>
-<section aria-labelledby="users-title">
-<h2 id="users-title">Tài khoản Shared Auth</h2>
-<p>Thời gian hiển thị theo giờ Việt Nam.</p>
-<form id="users-form">
-<label>Tên tài khoản hoặc họ tên<input type="search" name="search" maxlength="80"></label>
-<button>Tìm tài khoản</button>
-</form>
-<p id="users-status" role="status"></p>
-<div class="scroll"><table id="users-table"></table></div>
-<div class="pagination"><button id="users-prev" type="button" disabled>← Trước</button><span id="users-page"></span><button id="users-next" type="button" disabled>Sau →</button></div>
-</section>
-<section aria-labelledby="logs-title">
-<h2 id="logs-title">Lịch sử dự đoán DA1</h2>
-<form id="logs-form">
-<label>ID Shared Auth<input name="user_id" maxlength="255"></label><label>Mô hình<select name="model"><option value="">Tất cả</option>
-<option value="SVM">SVM Linear</option><option>SVM_RBF</option><option>SVM_POLY</option>
-<option>SVM_SIG</option><option>SVM_OPT</option></select></label>
-<label>Từ ngày<input name="start" type="date"></label><label>Đến ngày<input name="end" type="date"></label>
-<button>Lọc lịch sử</button>
-</form>
-<p id="logs-status" role="status"></p>
-<div class="scroll"><table id="logs-table"></table></div>
-<div class="pagination"><button id="logs-prev" type="button" disabled>← Trước</button><span id="logs-page"></span><button id="logs-next" type="button" disabled>Sau →</button></div>
-<button id="delete-logs" type="button" class="danger" disabled>Xóa các bản ghi đã chọn</button>
-<p id="selection-count" role="status"></p>
-<p>Chọn tất cả chỉ áp dụng cho trang hiện tại. Thao tác xóa không thể hoàn tác.</p>
-<p id="delete-status" role="status"></p>
-</section>
-</main>
+<body>
+<div class="layout">
+ <aside class="sidebar">
+  <a class="brand" href="/admin"><span class="brand-mark" aria-hidden="true">I</span><span>DA1 Iris<small>Quản trị</small></span></a>
+  <nav aria-label="Điều hướng quản trị">
+   <a href="#accounts">Tài khoản</a>
+   <a href="#predictions">Lịch sử dự đoán</a>
+  </nav>
+  <a class="back" href="/">← Về ứng dụng Iris</a>
+ </aside>
+ <main id="main">
+  <header class="page-header">
+   <h1>Quản trị Iris</h1>
+   <p>Tra cứu tài khoản Shared Auth và lịch sử dự đoán.</p>
+  </header>
+  <section id="accounts" aria-labelledby="users-title">
+   <header class="section-header"><h2 id="users-title">Tài khoản Shared Auth</h2><p id="users-status" role="status"></p></header>
+   <form id="users-form" class="filters">
+    <label>Tên đăng nhập hoặc họ tên<input type="search" name="search" maxlength="80" placeholder="Nhập tên tài khoản"></label>
+    <button>Tìm tài khoản</button>
+   </form>
+   <div class="scroll"><table id="users-table" aria-labelledby="users-title"></table></div>
+   <div class="pagination"><span id="users-page"></span><div><button id="users-prev" type="button" disabled>← Trước</button><button id="users-next" type="button" disabled>Sau →</button></div></div>
+  </section>
+  <section id="predictions" aria-labelledby="logs-title">
+   <header class="section-header"><div><h2 id="logs-title">Lịch sử dự đoán DA1</h2><p>Thời gian hiển thị theo giờ Việt Nam.</p></div><p id="logs-status" role="status"></p></header>
+   <form id="logs-form" class="filters">
+    <label>ID Shared Auth<input name="user_id" maxlength="255" placeholder="Tất cả tài khoản"></label>
+    <label>Mô hình<select name="model"><option value="">Tất cả</option><option value="SVM">SVM Linear</option>
+     <option>SVM_RBF</option><option>SVM_POLY</option><option>SVM_SIG</option><option>SVM_OPT</option></select></label>
+    <label>Từ ngày<input name="start" type="date"></label>
+    <label>Đến ngày<input name="end" type="date"></label>
+    <button>Lọc lịch sử</button>
+   </form>
+   <div class="selection-bar">
+    <span id="selection-count" role="status"></span>
+    <button id="delete-logs" type="button" class="danger" disabled>Xóa bản ghi đã chọn</button>
+   </div>
+   <p id="delete-status" role="status"></p>
+   <div class="scroll"><table id="logs-table" aria-labelledby="logs-title"></table></div>
+   <div class="pagination"><span id="logs-page"></span><div><button id="logs-prev" type="button" disabled>← Trước</button><button id="logs-next" type="button" disabled>Sau →</button></div></div>
+  </section>
+ </main>
+</div>
 </body>
 </html>

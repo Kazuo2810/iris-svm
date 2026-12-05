@@ -22,7 +22,6 @@ function format(key, value) {
  }
  if (key === "is_admin") return value ? "Quản trị" : "Người dùng";
  if (typeof value === "boolean") return value ? "Có" : "Không";
- if (typeof value === "number" && key.endsWith("pm25")) return value.toFixed(1);
  return String(value);
 }
 
@@ -100,6 +99,7 @@ function render(kind, rows) {
     button.textContent = "Xem lịch sử";
     button.onclick = () => {
      $("logs-form").elements.user_id.value = item.id;
+     document.getElementById("predictions").scrollIntoView({block: "start"});
      load("logs", 1);
     };
     cell.append(" ", button);
