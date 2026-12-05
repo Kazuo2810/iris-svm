@@ -1,40 +1,27 @@
 // Ghi chú: xử lý phiên tài khoản, quyền quản trị và lịch sử ở phía trình duyệt.
 // PHẦN 6 — Xác thực, quản trị và chọn lịch sử. Backend là nơi quyết định quyền thật.
-        let irisAuthMode = 'login'; let irisAuthFocus = null;
-        // Chuyển đăng nhập/đăng ký; cập nhật trường bắt buộc và xóa mật khẩu cũ.
-        function setIrisAuthMode(mode) { irisAuthMode = mode; const reg = mode === 'register'; $('auth-title').textContent = reg ? 'Đăng ký tài khoản' : 'Đăng nhập'; $('auth-submit').textContent = reg ? 'Tạo tài khoản' : 'Đăng nhập'; $('register-name-group').hidden = !reg; $('confirm-password-group').hidden = !reg; $('register-name').required = reg; $('confirm-password').required = reg; $('auth-password').autocomplete = reg ? 'new-password' : 'current-password'; $('auth-switch-text').textContent = reg ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'; $('auth-switch-button').textContent = reg ? 'Đăng nhập' : 'Đăng ký ngay'; $('auth-status').textContent = ''; $('auth-password').value = ''; $('confirm-password').value = ''; }
-        // Mở hộp xác thực, nhớ vị trí focus và đưa con trỏ vào tên đăng nhập.
-        function openIrisAuth(mode = 'login') { irisAuthFocus = document.activeElement; setIrisAuthMode(mode); $('login-modal').classList.add('active'); $('username-input').focus() }
-        // Đóng hộp xác thực, xóa mật khẩu và trả focus về nút đã mở hộp.
-        function closeIrisAuth() { $('login-modal').classList.remove('active'); $('auth-password').value = ''; $('confirm-password').value = ''; irisAuthFocus?.focus() }
         // Hiện tên, đăng xuất, sao chép ID hoặc nút đăng nhập/đăng ký; ẩn tab admin.
         function renderIrisAccount() {
             const profile = $('user-profile'); profile.replaceChildren(); $('tab-admin').hidden = !currentAccount?.is_admin;
             if (currentUser) { const name = document.createElement('span'); name.textContent = 'Xin chào, ' + currentUser; const out = document.createElement('button'); out.textContent = 'Đăng xuất'; out.onclick = logout; profile.append(name, out); if (currentAccount?.id) { const copy = document.createElement('button'); copy.textContent = 'ID tài khoản'; copy.title = 'Sao chép ID để cấp quyền quản trị'; copy.onclick = async () => { try { await navigator.clipboard.writeText(currentAccount.id); alert('Đã sao chép ID tài khoản.'); } catch { prompt('ID tài khoản của bạn:', currentAccount.id); } }; profile.append(copy); } }
-            else { for (const [label, mode] of [['Đăng nhập', 'login'], ['Đăng ký', 'register']]) { const btn = document.createElement('button'); btn.textContent = label; btn.onclick = () => openIrisAuth(mode); profile.append(btn); } }
+            else {
+                const loginButton = document.createElement('button');
+                loginButton.type = 'button';
+                loginButton.textContent = 'Đăng nhập';
+                loginButton.onclick = startIrisLogin;
+                const registerButton = document.createElement('button');
+                registerButton.type = 'button';
+                registerButton.textContent = 'Đăng ký';
+                registerButton.title = 'Chọn Đăng ký trên trang Shared Auth';
+                registerButton.onclick = startIrisLogin;
+                profile.append(loginButton, registerButton);
+            }
         }
         // Xác minh token đã lưu; phục hồi tài khoản hoặc dọn token hết hạn.
         async function restoreIrisSession() {
             const initialToken = token;
             try { const result = await request('/api/auth/me'); if (token !== initialToken) return; currentUser = result.user.name; currentAccount = result.user; renderIrisAccount(); if ($('sec-history').classList.contains('active')) loadLogs(1); }
             catch (error) { if (token !== initialToken) return; if (error.status === 401) { clearIrisSession(); } else { message('history-status', 'Chưa xác minh được phiên đăng nhập: ' + error.message, true); } }
-        }
-        // Kiểm tra biểu mẫu, gửi đăng ký/đăng nhập và lưu token phiên mới.
-        async function submitIrisAuth() {
-            const form = $('iris-auth-form'); if (!form.reportValidity()) return;
-            if (irisAuthMode === 'login') { window.location.assign('/oauth/login'); return; }
-            const status = $('auth-status'), button = $('auth-submit');
-            if (button.disabled) return;
-            button.disabled = true; $('auth-switch-button').disabled = true; status.textContent = 'Đang đăng ký tài khoản tại Shared Auth…';
-            try {
-                const password = $('auth-password').value;
-                if (password !== $('confirm-password').value) throw Error('Hai mật khẩu chưa khớp.');
-                const payload = { username: $('username-input').value.trim().toLowerCase(), password, name: $('register-name').value.trim() };
-                if (!payload.name) throw Error('Vui lòng nhập họ và tên.');
-                await request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) });
-                window.location.assign('/oauth/login');
-            } catch (error) { status.textContent = error.message; }
-            finally { button.disabled = false; $('auth-switch-button').disabled = false; }
         }
         // Định dạng thời điểm quản trị theo giờ Việt Nam.
         function adminTime(value) { return new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }); }
@@ -102,7 +89,5 @@
         window.addEventListener('DOMContentLoaded', () => {
             renderIrisAccount();
             restoreIrisSession();
-            $('iris-auth-form').addEventListener('submit', e => { e.preventDefault(); submitIrisAuth(); });
             $('select-all-history').addEventListener('change', e => { const selected = e.target.checked; visibleHistoryChecks().forEach(c => { c.checked = selected; c.dispatchEvent(new Event('change', { bubbles: true })) }); syncHistorySelection() }); $('history-tbody').addEventListener('change', syncHistorySelection); new MutationObserver(syncHistorySelection).observe($('history-tbody'), { childList: true, subtree: true }); syncHistorySelection();
-            $('login-modal').addEventListener('click', e => { if (e.target.id === 'login-modal') closeIrisAuth() }); document.addEventListener('keydown', e => { const modal = $('login-modal'); if (!modal.classList.contains('active')) return; if (e.key === 'Escape') closeIrisAuth(); if (e.key === 'Tab') { const list = [...modal.querySelectorAll('button,input')].filter(x => !x.disabled && !x.closest('[hidden]')); const first = list[0], last = list.at(-1); if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() } } });
         });
