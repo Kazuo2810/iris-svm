@@ -152,6 +152,23 @@ def session(request: Request, x_session_token: str = Header(default='')) -> dict
             raise HTTPException(403, 'Token không có quyền truy cập Web Service này.')
         if payload.get('client_id') != OAUTH_CLIENT_ID:
             raise HTTPException(401, 'Token được cấp cho Web Service khác.')
+        # The web gateway checks the central session instead of trusting expiry alone.
+        # The independent inference service has no IdP client secret.
+        if not MODEL_KEY and (OAUTH_CLIENT_SECRET or os.getenv("RENDER")):
+            try:
+                upstream = httpx.post(
+                    AUTH_SERVICE_URL + "/api/auth/introspect",
+                    json={"token": x_session_token}, headers=idp_client_headers(), timeout=8.0,
+                )
+                active = upstream.json() if upstream.is_success else None
+            except (httpx.RequestError, ValueError):
+                raise HTTPException(503, "Không thể xác minh phiên Shared Auth.") from None
+            if not isinstance(active, dict):
+                raise HTTPException(503, "Shared Auth chưa xác minh được phiên.")
+            if (active.get("active") is not True or active.get("sub") != payload["sub"]
+                    or active.get("client_id") != OAUTH_CLIENT_ID):
+                raise HTTPException(401, "Phiên đăng nhập đã hết hạn hoặc bị thu hồi.")
+            payload["is_admin"] = active.get("is_admin") is True
         return {
             'id': payload['sub'],
             'username': payload['username'],
