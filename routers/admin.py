@@ -6,7 +6,7 @@ cục bộ vì tài khoản thật được quản lý tập trung tại Identit
 from typing import Annotated
 
 from fastapi import APIRouter, Request
-from pydantic import BeforeValidator
+from pydantic import BeforeValidator, StrictBool
 from routers.oauth import ACCESS_COOKIE
 from common import *
 
@@ -168,3 +168,18 @@ def admin_delete_logs(data: AdminDeleteLogsInput, who=Depends(require_admin)):
     count = sum(len(ids) for ids in groups.values())
     logging.info('Admin %s deleted %s prediction logs', who['id'], count)
     return {'deleted': count, 'message': f'Đã xóa {count} bản ghi lịch sử.'}
+
+
+class DeleteAllHistory(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirm: StrictBool
+
+
+@router.delete("/api/admin/logs/all", tags=["Quản trị"], summary="Xóa toàn bộ lịch sử dự đoán")
+def delete_all_history(data: DeleteAllHistory, who=Depends(require_admin)):
+    if not data.confirm:
+        raise HTTPException(400, "Cần xác nhận xóa toàn bộ lịch sử.")
+    with db.engine.begin() as con:
+        deleted = sum(con.execute(delete(db.logs[model])).rowcount for model in MODEL_NAMES)
+    logging.info("Admin %s deleted all %s prediction logs", who["id"], deleted)
+    return {"deleted": deleted}

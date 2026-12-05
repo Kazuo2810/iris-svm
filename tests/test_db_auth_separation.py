@@ -48,3 +48,32 @@ def test_admin_history_accepts_blank_date_filters():
         assert invalid.status_code == 422
     finally:
         app.dependency_overrides.pop(admin.require_admin)
+
+
+def test_clear_all_history_requires_confirmation_and_clears_each_model(monkeypatch):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from fastapi.testclient import TestClient
+    from app import app
+    from routers import admin
+
+    statements = []
+    @contextmanager
+    def begin():
+        def execute(statement):
+            statements.append(statement.table)
+            return SimpleNamespace(rowcount=1)
+        yield SimpleNamespace(execute=execute)
+
+    monkeypatch.setattr(admin.db.engine, "begin", begin)
+    app.dependency_overrides[admin.require_admin] = lambda: {"id": "admin", "is_admin": True}
+    try:
+        client = TestClient(app)
+        assert client.request("DELETE", "/api/admin/logs/all", json={"confirm": False}).status_code == 400
+        assert not statements
+        assert client.request("DELETE", "/api/admin/logs/all", json={"confirm": True}).json() == {
+            "deleted": len(admin.MODEL_NAMES),
+        }
+        assert statements == [admin.db.logs[key] for key in admin.MODEL_NAMES]
+    finally:
+        app.dependency_overrides.pop(admin.require_admin, None)

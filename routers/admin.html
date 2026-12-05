@@ -6,7 +6,7 @@
 <title>Quản trị · DA1 Iris</title>
 <script src="/static/js/admin-appearance.js?v=1"></script>
 <link rel="stylesheet" href="/static/css/admin.css?v=layout-3">
-<script src="/static/js/admin.js?v=history-4" defer></script>
+<script src="/static/js/admin.js?v=history-actions-5" defer></script>
 </head>
 <body data-project="DA1">
 <div class="admin-shell">
@@ -54,7 +54,9 @@
    </form>
    <div class="selection-bar">
     <span id="selection-count" role="status"></span>
-    <button id="delete-logs" type="button" class="danger" disabled>Xóa bản ghi đã chọn</button>
+    <button id="export-logs" type="button" class="secondary" disabled>Xuất CSV</button>
+  <button id="delete-all-logs" type="button" class="danger" disabled>Xóa toàn bộ lịch sử</button>
+  <button id="delete-logs" type="button" class="danger" disabled>Xóa bản ghi đã chọn</button>
    </div>
    <p id="delete-status" role="status"></p>
    <div class="scroll"><table id="logs-table" aria-labelledby="logs-title"></table></div>
