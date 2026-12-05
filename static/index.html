@@ -38,32 +38,6 @@
             <div id="system-status" role="status">Đang kiểm tra hệ thống…</div>
         </div>
     </nav>
-    <!-- Modal Đăng nhập -->
-    <div id="login-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-        <div class="card modal-content" style="margin-bottom:0">
-            <h3 id="auth-title">Đăng nhập</h3>
-            <p class="notice">Đăng ký để lưu lịch sử dự đoán theo tài khoản và xem lại khi đăng nhập trên thiết bị khác.
-            </p>
-            <form id="iris-auth-form">
-                <div id="register-name-group" hidden><label for="register-name">Họ và tên</label><input
-                        id="register-name" type="text" maxlength="80" autocomplete="name"></div><label
-                    for="username-input">Tên tài khoản</label><input id="username-input" type="text" required
-                    minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]{3,32}" autocomplete="username"
-                    placeholder="Ví dụ: phuc24ckdl"><small>3–32 ký tự: chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch
-                    ngang.</small><label for="auth-password">Mật khẩu</label><input id="auth-password" type="password"
-                    required minlength="8" maxlength="128" autocomplete="current-password">
-                <div id="confirm-password-group" hidden><label for="confirm-password">Nhập lại mật khẩu</label><input
-                        id="confirm-password" type="password" minlength="8" maxlength="128" autocomplete="new-password">
-                </div>
-                <p id="auth-status" role="status"></p>
-                <div class="btn-group"><button type="button" onclick="closeIrisAuth()">Hủy</button><button
-                        id="auth-submit" type="submit" class="primary">Đăng nhập</button></div>
-            </form>
-            <p class="auth-switch"><span id="auth-switch-text">Chưa có tài khoản?</span> <button type="button"
-                    id="auth-switch-button" onclick="setIrisAuthMode(irisAuthMode==='login'?'register':'login')">Đăng ký
-                    ngay</button></p>
-        </div>
-    </div>
     <!-- 0. INTRO SECTION -->
     <!-- GIỚI THIỆU — Thông tin đề tài, ảnh loài, chọn mẫu và nguồn ảnh. -->
     <section id="sec-intro" class="active">
@@ -375,14 +349,8 @@
         </div>
     </section>
     <script src="/static/js/app-core.js" defer></script>
-<script src="/static/js/intro.js" defer></script>
-<script src="/static/js/account-history.js" defer></script>
-    <script src="/static/js/app-core.js" defer></script>
-<script src="/static/js/intro.js" defer></script>
-<script src="/static/js/account-history.js" defer></script>
-    <script src="/static/js/app-core.js" defer></script>
-<script src="/static/js/intro.js" defer></script>
-<script src="/static/js/account-history.js" defer></script>
+    <script src="/static/js/intro.js" defer></script>
+    <script src="/static/js/account-history.js" defer></script>
 </body>
 
 </html>
