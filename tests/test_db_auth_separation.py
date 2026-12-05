@@ -31,3 +31,20 @@ def test_standalone_admin_page_requires_admin_cookie(monkeypatch):
     assert "Lịch sử dự đoán DA1" in response.text
     assert 'href="/admin"' in client.get("/").text
     assert 'id="sec-admin"' not in client.get("/").text
+
+
+def test_admin_history_accepts_blank_date_filters():
+    from fastapi.testclient import TestClient
+    from app import app
+    from routers import admin
+
+    db.metadata.create_all(db.engine)
+    app.dependency_overrides[admin.require_admin] = lambda: {"is_admin": True}
+    try:
+        response = TestClient(app).get("/api/admin/logs?model=&start=&end=")
+        assert response.status_code == 200
+        assert "items" in response.json()
+        invalid = TestClient(app).get("/api/admin/logs?start=invalid")
+        assert invalid.status_code == 422
+    finally:
+        app.dependency_overrides.pop(admin.require_admin)

@@ -6,7 +6,7 @@
 <title>Quản trị · DA1 Iris</title>
 <script src="/static/js/admin-appearance.js?v=1"></script>
 <link rel="stylesheet" href="/static/css/admin.css?v=layout-3">
-<script src="/static/js/admin.js?v=layout-3" defer></script>
+<script src="/static/js/admin.js?v=history-4" defer></script>
 </head>
 <body data-project="DA1">
 <div class="admin-shell">
@@ -42,7 +42,8 @@
    <div class="pagination"><span id="users-page"></span><div><button id="users-prev" type="button" disabled>← Trước</button><button id="users-next" type="button" disabled>Sau →</button></div></div>
   </section>
   <section id="predictions" aria-labelledby="logs-title">
-   <header class="section-header"><div><h2 id="logs-title">Lịch sử dự đoán DA1</h2><p>Thời gian hiển thị theo giờ Việt Nam.</p></div><p id="logs-status" role="status"></p></header>
+   <header class="section-header"><div><h2 id="logs-title">Lịch sử dự đoán DA1</h2>
+<p>Lịch sử gồm những lượt dự đoán đã lưu thành công theo tài khoản.</p><p>Thời gian hiển thị theo giờ Việt Nam.</p></div><p id="logs-status" role="status"></p></header>
    <form id="logs-form" class="filters">
     <label>ID Shared Auth<input name="user_id" maxlength="255" placeholder="Tất cả tài khoản"></label>
     <label>Mô hình<select name="model"><option value="">Tất cả</option><option value="SVM">SVM Linear</option>

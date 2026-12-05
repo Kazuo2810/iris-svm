@@ -3,9 +3,14 @@ Router: admin — Chức năng quản trị của DA1.
 Danh sách tài khoản được lấy từ Shared Auth; DA1 không đọc bảng iris_users
 cục bộ vì tài khoản thật được quản lý tập trung tại Identity Provider.
 """
+from typing import Annotated
+
 from fastapi import APIRouter, Request
+from pydantic import BeforeValidator
 from routers.oauth import ACCESS_COOKIE
 from common import *
+
+AdminDate = Annotated[date | None, BeforeValidator(lambda value: None if value == '' else value)]
 
 router = APIRouter()
 
@@ -84,8 +89,8 @@ async def admin_users(
 def admin_logs(
     model: str | None = None,
     user_id: str | None = None,
-    start: date | None = None,
-    end: date | None = None,
+    start: AdminDate = None,
+    end: AdminDate = None,
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
     who=Depends(require_admin)

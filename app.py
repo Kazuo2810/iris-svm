@@ -59,7 +59,14 @@ app.mount('/static', StaticFiles(directory=ROOT / 'static'), name='static')
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
     """Tùy biến thông báo lỗi HTTP 422 khi dữ liệu đầu vào (Pydantic) sai định dạng."""
-    fields = ', '.join(str(e['loc'][-1]) for e in exc.errors())
+    errors = exc.errors()
+    fields = ', '.join(str(error['loc'][-1]) for error in errors)
+    if request.url.path == '/api/admin/logs' and any(
+        error['loc'][-1] in {'start', 'end'} for error in errors
+    ):
+        return JSONResponse(status_code=422, content={
+            'detail': 'Ngày lọc phải theo định dạng YYYY-MM-DD hoặc để trống.'
+        })
     return JSONResponse(
         status_code=422,
         content={
