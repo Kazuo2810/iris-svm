@@ -24,7 +24,6 @@
         const desc = { setosa: 'Iris setosa thường có cánh hoa ngắn và hẹp trong tập Iris. Mô hình phân loại bằng số đo, không phân tích ảnh.', versicolor: 'Iris versicolor thường có kích thước cánh hoa trung gian; một số mẫu gần với Virginica.', virginica: 'Iris virginica thường có cánh hoa dài và rộng hơn hai nhóm còn lại trong tập dữ liệu.' };
         let currentUser = '';
         let currentAccount = null;
-        let adminUserPage = 1, adminLogPage = 1, adminRequestVersion = 0;
         let token = ''; // Access token nằm trong HttpOnly cookie.
         let currentModel = location.pathname.split('/')[2] || 'SVM';
         if (!names[currentModel]) currentModel = 'SVM';
@@ -70,9 +69,7 @@
         function startIrisLogin() { window.location.assign('/oauth/login'); }
         // Xóa phiên cục bộ, hủy yêu cầu cũ và dọn dữ liệu riêng của tài khoản.
         function clearIrisSession() {
-            epoch++; logEpoch++; adminRequestVersion++; cancelRequests(); currentUser = ''; currentAccount = null; token = '';
-            $('admin-users-table').replaceChildren(); $('admin-logs-table').replaceChildren(); syncAdminSelection(); message('admin-delete-status', '');
-            if ($('sec-admin').classList.contains('active')) switchTab('intro');
+            epoch++; logEpoch++; cancelRequests(); currentUser = ''; currentAccount = null; token = '';
             token = '';
             resetBatchResult();
             resetResult(); visibleLogs = []; logPage = 1; logTotal = 0;
@@ -91,10 +88,8 @@
             const dark = document.body.dataset.theme !== 'dark'; document.body.dataset.theme = dark ? 'dark' : 'light';
             localStorage.setItem('iris_theme', dark ? 'dark' : 'light'); $('theme-btn').textContent = dark ? '☀️' : '🌙'; drawData();
         }
-        // Chuyển trang; chặn trang quản trị ở UI và tải dữ liệu tương ứng.
+        // Chuyển mục và tải dữ liệu tương ứng.
         function switchTab(id) {
-            if (id === 'admin' && !currentAccount?.is_admin) { alert('Chỉ tài khoản quản trị được truy cập.'); return; }
-            if (id === 'admin') { loadAdminUsers(1); loadAdminLogs(1); }
             document.querySelectorAll('section').forEach(s => s.classList.toggle('active', s.id === 'sec-' + id));
             document.querySelectorAll('.nav-links a').forEach(a => a.classList.toggle('active', a.id === 'tab-' + id));
             if (id === 'history') loadLogs(1); if (id === 'data') drawData(); if (id === 'visual') loadVisual();

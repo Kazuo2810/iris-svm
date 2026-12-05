@@ -3,7 +3,8 @@ Router: admin — Chức năng quản trị của DA1.
 Danh sách tài khoản được lấy từ Shared Auth; DA1 không đọc bảng iris_users
 cục bộ vì tài khoản thật được quản lý tập trung tại Identity Provider.
 """
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from routers.oauth import ACCESS_COOKIE
 from common import *
 
 router = APIRouter()
@@ -14,6 +15,7 @@ IDP_ADMIN_USERS_PATH = os.getenv("IDP_ADMIN_USERS_PATH", "/api/admin/users")
 
 @router.get('/api/admin/users', tags=['Quản trị'], summary='Danh sách tài khoản từ Shared Auth')
 async def admin_users(
+    request: Request,
     search: str = Query('', max_length=80, description='Từ khóa tìm kiếm theo username hoặc họ tên'),
     page: int = Query(1, ge=1, description='Số trang hiện tại (bắt đầu từ 1)'),
     size: int = Query(20, ge=1, le=100, description='Số lượng bản ghi trên mỗi trang'),
@@ -31,7 +33,7 @@ async def admin_users(
             response = await client.get(
                 f"{AUTH_SERVICE_URL}{IDP_ADMIN_USERS_PATH}",
                 params=params,
-                headers={**idp_client_headers(), "X-Session-Token": x_session_token},
+                headers={**idp_client_headers(), "X-Session-Token": x_session_token or request.cookies.get(ACCESS_COOKIE, "")},
             )
     except httpx.TimeoutException:
         raise HTTPException(504, "Shared Auth phản hồi quá thời gian khi lấy danh sách tài khoản.")

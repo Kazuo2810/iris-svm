@@ -9,3 +9,25 @@ def test_da1_metadata_contains_only_business_history_tables():
         "logs_svm_sig",
         "logs_svm_opt",
     }
+
+
+def test_standalone_admin_page_requires_admin_cookie(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import app
+    from routers import pages
+
+    def session(request, token):
+        return {"is_admin": token == "admin"}
+
+    monkeypatch.setattr(pages, "session", session)
+    client = TestClient(app)
+    assert client.get("/admin", follow_redirects=False).headers["location"] == "/oauth/login"
+    client.cookies.set(pages.ACCESS_COOKIE, "member")
+    assert client.get("/admin").status_code == 403
+    client.cookies.set(pages.ACCESS_COOKIE, "admin")
+    response = client.get("/admin")
+    assert response.status_code == 200
+    assert "no-store" in response.headers["cache-control"]
+    assert "Lịch sử dự đoán DA1" in response.text
+    assert 'href="/admin"' in client.get("/").text
+    assert 'id="sec-admin"' not in client.get("/").text

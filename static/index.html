@@ -28,7 +28,7 @@
                 <a tabindex="0" onclick="switchTab('predict')" id="tab-predict">Dự đoán</a>
                 <a tabindex="0" onclick="switchTab('eval')" id="tab-eval">Đánh giá</a>
                 <a tabindex="0" onclick="switchTab('data')" id="tab-data">Dữ liệu</a>
-                <a tabindex="0" onclick="switchTab('admin')" id="tab-admin" hidden>Quản trị</a><a tabindex="0"
+                <a href="/admin" id="tab-admin" hidden>Quản trị</a><a tabindex="0"
                     onclick="switchTab('history')" id="tab-history">Lịch sử</a><a tabindex="0"
                     onclick="switchTab('visual')" id="tab-visual">Vẽ mô hình</a><a href="/compare"
                     onclick="if(window.switchTab){event.preventDefault();switchTab('compare')}" id="tab-compare">So sánh
@@ -223,49 +223,6 @@
             </details>
         </div>
     </section>
-    <!-- QUẢN TRỊ VÀ LỊCH SỬ — Phân quyền, lọc, xuất và xóa dữ liệu -->
-    <section id="sec-admin" class="container">
-        <div class="card">
-            <div class="card-header">Quản trị tài khoản</div>
-            <p class="notice">Danh sách tài khoản đã đăng ký và lịch sử toàn hệ thống. Thời gian hiển thị theo giờ Việt
-                Nam.</p>
-            <div class="admin-tools"><label>Tìm tên tài khoản / họ tên<input id="admin-search" maxlength="80"
-                        placeholder="Nhập tên cần tìm"></label><button onclick="loadAdminUsers(1)">Tìm / Làm
-                    mới</button></div>
-            <p id="admin-users-status" role="status"></p>
-            <div id="admin-users-table"></div>
-            <div class="btn-group"><button id="admin-users-prev" onclick="loadAdminUsers(adminUserPage-1)">←
-                    Trước</button><span id="admin-users-page"></span><button id="admin-users-next"
-                    onclick="loadAdminUsers(adminUserPage+1)">Sau →</button></div>
-        </div>
-        <div class="card">
-            <div class="card-header">Lịch sử dự đoán toàn hệ thống</div>
-            <div class="admin-tools">
-                <label>Mô hình<select id="admin-model">
-                        <option value="">Tất cả</option>
-                        <option>SVM</option>
-                        <option>SVM_RBF</option>
-                        <option>SVM_POLY</option>
-                        <option>SVM_SIG</option>
-                        <option>SVM_OPT</option>
-                    </select></label>
-                <label>ID tài khoản<input id="admin-user-id" placeholder="Bỏ trống để xem tất cả"
-                        maxlength="64"></label>
-                <label>Từ ngày<input id="admin-start" type="date"></label><label>Đến ngày<input id="admin-end"
-                        type="date"></label><button onclick="loadAdminLogs(1)">Lọc / Làm mới</button>
-            </div>
-            <div class="btn-group"><button id="admin-delete-logs" class="danger-btn" onclick="deleteAdminLogs()"
-                    disabled>Xóa lịch sử đã chọn</button><span id="admin-selection-count">Đã chọn 0 bản ghi</span></div>
-            <p class="notice">Quản trị có thể xóa lịch sử của mọi tài khoản. Chọn tất cả chỉ áp dụng cho trang hiện tại;
-                thao tác xóa không thể hoàn tác.</p>
-            <p id="admin-delete-status" role="status" aria-live="polite"></p>
-            <p id="admin-logs-status" role="status"></p>
-            <div id="admin-logs-table"></div>
-            <div class="btn-group"><button id="admin-logs-prev" onclick="loadAdminLogs(adminLogPage-1)">←
-                    Trước</button><span id="admin-logs-page"></span><button id="admin-logs-next"
-                    onclick="loadAdminLogs(adminLogPage+1)">Sau →</button></div>
-        </div>
-    </section>
     <!-- LỊCH SỬ CÁ NHÂN — Bộ lọc, phân trang, chọn xóa và tải Excel. -->
     <section id="sec-history" class="container">
         <div class="card">
@@ -353,9 +310,9 @@
             <div id="comparison" class="table-responsive"></div>
         </div>
     </section>
-    <script src="/static/js/app-core.js?v=oauth-entry-2" defer></script>
-    <script src="/static/js/intro.js?v=oauth-entry-2" defer></script>
-    <script src="/static/js/account-history.js?v=oauth-entry-2" defer></script>
+    <script src="/static/js/app-core.js?v=standalone-admin-1" defer></script>
+    <script src="/static/js/intro.js?v=standalone-admin-1" defer></script>
+    <script src="/static/js/account-history.js?v=standalone-admin-1" defer></script>
 </body>
 
 </html>
