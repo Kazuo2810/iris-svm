@@ -100,3 +100,9 @@ for api_router in (
     pages.router,        # Trả về các trang giao diện web HTML
 ):
     app.include_router(api_router)
+
+
+@app.get("/health")
+def health():
+    """Lightweight health endpoint for Render service monitoring."""
+    return {"status": "ok", "service": "iris-svm"}
