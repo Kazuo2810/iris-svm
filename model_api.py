@@ -193,3 +193,9 @@ def predict_batch(data: BatchFileInput, user=Depends(session)):
             for index, row in enumerate(rows)
         ],
     }
+
+
+@app.get("/health")
+def health():
+    """Lightweight health endpoint for Render service monitoring."""
+    return {"status": "ok", "service": "iris-model-api", "model": MODEL_KEY}
