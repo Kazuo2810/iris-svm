@@ -19,7 +19,7 @@ def test_model_api_url_rejects_malformed_configuration(monkeypatch):
         model_api_url("SVM")
 
 
-def test_forward_model_api_passes_session_and_csrf(monkeypatch):
+def test_forward_model_api_passes_session_and_csrf():
     import asyncio
     import routers.predictions as predictions
 
@@ -31,20 +31,13 @@ def test_forward_model_api_passes_session_and_csrf(monkeypatch):
             return {"model": "SVM_RBF", "saved": True}
 
     class FakeClient:
-        def __init__(self, *args, **kwargs):
-            pass
-        async def __aenter__(self):
-            return self
-        async def __aexit__(self, *args):
-            return False
         async def post(self, url, **kwargs):
             captured["url"] = url
             captured.update(kwargs)
             return FakeResponse()
 
-    monkeypatch.setattr(predictions.httpx, "AsyncClient", FakeClient)
     result = asyncio.run(predictions.forward_model_api(
-        "https://model.example.com", "/api/predict",
+        FakeClient(), "https://model.example.com", "/api/predict",
         {"sepal_length": 5.1}, "signed.jwt.token",
         "csrf-cookie-value", "csrf-header-value",
     ))

@@ -27,16 +27,15 @@ def model_api_url(model: str) -> str | None:
     return value.rstrip("/")
 
 
-async def forward_model_api(base_url: str, endpoint: str, payload: dict, token: str, csrf_cookie: str = "", csrf_header: str = "") -> dict:
+async def forward_model_api(client: httpx.AsyncClient, base_url: str, endpoint: str, payload: dict, token: str, csrf_cookie: str = "", csrf_header: str = "") -> dict:
     """Chuyển tiếp request đến model service và chuẩn hóa lỗi upstream."""
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=5.0)) as client:
-            response = await client.post(
-                f"{base_url}{endpoint}",
-                json=payload,
-                headers={"X-Session-Token": token, "X-CSRF-Token": csrf_header},
-                cookies={"iris_csrf_token": csrf_cookie} if csrf_cookie else None,
-            )
+        response = await client.post(
+            f"{base_url}{endpoint}",
+            json=payload,
+            headers={"X-Session-Token": token, "X-CSRF-Token": csrf_header},
+            cookies={"iris_csrf_token": csrf_cookie} if csrf_cookie else None,
+        )
     except httpx.TimeoutException:
         raise HTTPException(504, "Model API xử lý quá thời gian.")
     except httpx.RequestError:
@@ -124,7 +123,7 @@ async def predict(model: str, data: PredictionInput, request: Request, x_session
         # sang Model API bằng X-Session-Token.
         session_token = x_session_token or request.cookies.get('iris_access_token', '')
         result = await forward_model_api(
-            remote_url, '/api/predict', data.model_dump(), session_token,
+            request.app.state.model_client, remote_url, '/api/predict', data.model_dump(), session_token,
             request.cookies.get('iris_csrf_token', ''),
             request.headers.get('X-CSRF-Token', ''),
         )
@@ -268,7 +267,7 @@ def parse_batch_file(data):
 
 
 @router.post('/api/models/{model}/predict-batch', tags=['Dự đoán'], summary='Dự đoán hàng loạt từ file')
-async def predict_batch(model: str, data: BatchFileInput, x_session_token: str = Header(default='', alias='X-Session-Token'), user=Depends(session)):
+async def predict_batch(model: str, data: BatchFileInput, request: Request, x_session_token: str = Header(default='', alias='X-Session-Token'), user=Depends(session)):
     """
     Thực hiện dự đoán hàng loạt (tối đa 1000 mẫu) từ file CSV, Excel hoặc JSON:
     - Dự đoán theo lô (batch vectorization) giúp tối ưu tốc độ.
@@ -277,7 +276,11 @@ async def predict_batch(model: str, data: BatchFileInput, x_session_token: str =
     check_model(model)
     remote_url = model_api_url(model)
     if remote_url:
-        result = await forward_model_api(remote_url, '/api/predict-batch', data.model_dump(), x_session_token)
+        result = await forward_model_api(
+            request.app.state.model_client, remote_url, '/api/predict-batch', data.model_dump(),
+            x_session_token or request.cookies.get('iris_access_token', ''),
+            request.cookies.get('iris_csrf_token', ''), request.headers.get('X-CSRF-Token', ''),
+        )
         if result.get('model') != model:
             raise HTTPException(502, 'Model API trả về sai mã mô hình.')
         return result

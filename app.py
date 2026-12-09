@@ -12,6 +12,9 @@ Lệnh chạy cục bộ:
 import logging
 import os
 from contextlib import asynccontextmanager
+from http.cookiejar import CookieJar, DefaultCookiePolicy
+
+import httpx
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -23,12 +26,21 @@ from common import ROOT, db
 from routers import auth, admin, predictions, models, history, exports, pages, oauth
 
 
+class StatelessModelCookies(DefaultCookiePolicy):
+    def set_ok(self, cookie, request):
+        return False
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Quản lý vòng đời ứng dụng: tự động tạo bảng DB trước khi nhận request."""
     db.init_db()
-    yield
-    # Có thể bổ sung giải phóng tài nguyên khi tắt server tại đây
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(60.0, connect=5.0),
+        cookies=CookieJar(policy=StatelessModelCookies()),
+    ) as client:
+        app.state.model_client = client
+        yield
 
 
 # Khởi tạo đối tượng ứng dụng FastAPI và phân nhóm tài liệu Swagger UI
