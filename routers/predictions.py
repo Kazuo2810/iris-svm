@@ -75,32 +75,6 @@ class PredictionInput(BaseModel):
     petal_width: float = Field(gt=0, allow_inf_nan=False)
 
 
-def classify_iris(model: str, data: PredictionInput) -> dict:
-    estimator = require_model(model)
-    values = [getattr(data, feature) for feature in FEATURES]
-    started = time.perf_counter()
-    class_index = int(estimator.predict([values])[0])
-    elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
-    report = REPORTS[model]
-    warnings = [
-        f'{LABELS[i]} nằm ngoài phạm vi tập train ({report["feature_min"][i]}–{report["feature_max"][i]} cm).'
-        for i, value in enumerate(values)
-        if value < report['feature_min'][i] or value > report['feature_max'][i]
-    ]
-    return {
-        'model': model,
-        'version': report['version'],
-        'prediction': str(load_iris().target_names[class_index]),
-        'elapsed_ms': elapsed_ms,
-        'warnings': warnings,
-    }
-
-
-@router.post('/api/guest/models/{model}/predict', tags=['Dự đoán'])
-def predict_as_guest(model: str, data: PredictionInput):
-    return classify_iris(model, data)
-
-
 def sign_result(row, owner):
     """
     Tạo token chứa kết quả dự đoán có chữ ký bảo mật HMAC-SHA256 và thời hạn 1 giờ.
@@ -157,7 +131,13 @@ async def predict(model: str, data: PredictionInput, request: Request, x_session
             raise HTTPException(502, 'Model API trả về sai mã mô hình.')
         return add_gateway_export_token(result, user['owner'])
 
-    classification = classify_iris(model, data)
+    estimator = require_model(model)
+    values = [getattr(data, k) for k in FEATURES]
+
+    start = time.perf_counter()
+    pred_idx = int(estimator.predict([values])[0])
+    result = str(load_iris().target_names[pred_idx])
+    elapsed_ms = round((time.perf_counter() - start) * 1000, 3)
 
     row = dict(
         id=str(uuid.uuid4()),
@@ -165,9 +145,9 @@ async def predict(model: str, data: PredictionInput, request: Request, x_session
         time=datetime.now(timezone.utc).isoformat(),
         user=user['name'],
         model=model,
-        version=classification['version'],
-        result=classification['prediction'],
-        elapsed_ms=classification['elapsed_ms'],
+        version=REPORTS[model]['version'],
+        result=result,
+        elapsed_ms=elapsed_ms,
         **data.model_dump()
     )
 
@@ -179,12 +159,20 @@ async def predict(model: str, data: PredictionInput, request: Request, x_session
         logging.exception('Dự đoán thành công nhưng ghi log thất bại')
 
     public = public_log(row)
+    report = REPORTS[model]
+    # Cảnh báo nếu giá trị đầu vào nằm ngoài miền giá trị của tập dữ liệu huấn luyện
+    warnings = [
+        f'{LABELS[i]} nằm ngoài phạm vi tập train ({report["feature_min"][i]}–{report["feature_max"][i]} cm).'
+        for i, v in enumerate(values)
+        if v < report['feature_min'][i] or v > report['feature_max'][i]
+    ]
+
     return {
         **public,
-        'prediction': classification['prediction'],
+        'prediction': result,
         'saved': saved,
         'message': 'Đã lưu vào SQL.' if saved else 'Dự đoán thành công nhưng chưa lưu được SQL. Bạn vẫn có thể xuất kết quả hiện tại.',
-        'warnings': classification['warnings'],
+        'warnings': warnings,
         'export_token': sign_result({**public, 'saved': saved}, user['owner'])
     }
 
