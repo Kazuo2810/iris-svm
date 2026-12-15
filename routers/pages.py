@@ -16,6 +16,11 @@ def home():
     return FileResponse(ROOT / 'static' / 'index.html')
 
 
+@router.get('/guest', include_in_schema=False)
+def guest_page():
+    return FileResponse(ROOT / 'static' / 'guest.html')
+
+
 @router.get('/models/{model}', include_in_schema=False)
 def model_page(model: str):
     """Kiểm tra tên mô hình hợp lệ trước khi trả về giao diện trang chi tiết mô hình."""
