@@ -10,6 +10,7 @@
         }
         // Xác minh token đã lưu; phục hồi tài khoản hoặc dọn token hết hạn.
         async function restoreIrisSession() {
+            if (guestMode) return;
             const initialToken = token;
             try { const result = await request('/api/auth/me'); if (token !== initialToken) return; currentUser = result.user.name; currentAccount = result.user; renderIrisAccount(); if ($('sec-history').classList.contains('active')) loadLogs(1); }
             catch (error) { if (token !== initialToken) return; if (error.status === 401) { clearIrisSession(); } else { message('history-status', 'Chưa xác minh được phiên đăng nhập: ' + error.message, true); } }
@@ -21,6 +22,16 @@
         // Khôi phục đăng nhập; gắn submit, chọn tất cả, Escape và vòng focus trong hộp xác thực.
         window.addEventListener('DOMContentLoaded', () => {
             renderIrisAccount();
-            restoreIrisSession();
+            const entry = $('irisGuest');
+            if (guestMode) {
+                switchTab('predict');
+                entry.textContent = 'Khách · Không lưu lịch sử · Thoát';
+                entry.onclick = () => location.assign('/');
+                for (const id of ['tab-history','sec-history','export-current']) $(id).style.display = 'none';
+                $('btn-submit').textContent = 'Dự đoán';
+            } else {
+                entry.onclick = () => location.assign('/?guest=1');
+                restoreIrisSession();
+            }
             $('select-all-history').addEventListener('change', e => { const selected = e.target.checked; visibleHistoryChecks().forEach(c => { c.checked = selected; c.dispatchEvent(new Event('change', { bubbles: true })) }); syncHistorySelection() }); $('history-tbody').addEventListener('change', syncHistorySelection); new MutationObserver(syncHistorySelection).observe($('history-tbody'), { childList: true, subtree: true }); syncHistorySelection();
         });

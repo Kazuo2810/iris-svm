@@ -37,7 +37,7 @@
             <div class="user-profile" id="user-profile">
                 <form action="/oauth/login" method="get" style="display:flex;gap:inherit">
                     <button type="submit">Đăng nhập</button>
-                    <button type="submit" title="Chọn Đăng ký trên trang Shared Auth">Đăng ký</button>
+                    <button type="submit" title="Chọn Đăng ký trên trang Shared Auth">Đăng ký</button><button type="button" id="irisGuest">Truy cập khách</button>
                 </form>
             </div>
             <div id="system-status" role="status">Đang kiểm tra hệ thống…</div>
@@ -310,10 +310,18 @@
             <div id="comparison" class="table-responsive"></div>
         </div>
     </section>
-    <script src="/static/js/app-core.js?v=standalone-admin-1" defer></script>
-    <script src="/static/js/intro.js?v=standalone-admin-1" defer></script>
-    <script src="/static/js/account-history.js?v=standalone-admin-1" defer></script>
-    <script defer src="/static/js/session-watch.js?v=1" data-session-url="/api/auth/me" data-sso-probe></script>
+    <script src="/static/js/app-core.js?v=guest-v1" defer></script>
+    <script src="/static/js/intro.js?v=guest-v1" defer></script>
+    <script src="/static/js/account-history.js?v=guest-v1" defer></script>
+    <script>
+if (new URLSearchParams(location.search).get("guest") !== "1") {
+ const watch = document.createElement("script");
+ watch.src = "/static/js/session-watch.js?v=1";
+ watch.setAttribute("data-session-url", "/api/auth/me");
+ watch.setAttribute("data-sso-probe", "");
+ document.head.append(watch);
+}
+</script>
 </body>
 
 </html>

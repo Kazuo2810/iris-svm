@@ -326,3 +326,47 @@ async def predict_batch(model: str, data: BatchFileInput, request: Request, x_se
         'message': 'Đã lưu toàn bộ kết quả vào SQL.' if saved else 'Dự đoán thành công nhưng chưa lưu SQL. Hãy tải kết quả để giữ dữ liệu.',
         'items': [{**public_log(row), 'source_row': parsed[i][0]} for i, row in enumerate(rows)]
     }
+
+
+@router.post('/api/guest/models/{model}/predict')
+def guest_predict(model: str, data: PredictionInput):
+    check_model(model)
+    estimator = require_model(model)
+    values = [getattr(data, k) for k in FEATURES]
+
+    start = time.perf_counter()
+    pred_idx = int(estimator.predict([values])[0])
+    result = str(load_iris().target_names[pred_idx])
+    elapsed_ms = round((time.perf_counter() - start) * 1000, 3)
+
+    report = REPORTS[model]
+    # Cảnh báo nếu giá trị đầu vào nằm ngoài miền giá trị của tập dữ liệu huấn luyện
+    warnings = [
+        f'{LABELS[i]} nằm ngoài phạm vi tập train ({report["feature_min"][i]}–{report["feature_max"][i]} cm).'
+        for i, v in enumerate(values)
+        if v < report['feature_min'][i] or v > report['feature_max'][i]
+    ]
+
+    return dict(model=model, version=report['version'], prediction=result,
+                elapsed_ms=elapsed_ms, warnings=warnings, saved=False,
+                message='Chế độ khách · Không lưu lịch sử.')
+
+
+@router.post('/api/guest/models/{model}/predict-batch')
+def guest_predict_batch(model: str, data: BatchFileInput):
+    check_model(model)
+    estimator = require_model(model)
+    parsed = parse_batch_file(data)
+    values = [[getattr(item, f) for f in FEATURES] for _, item in parsed]
+
+    started = time.perf_counter()
+    predictions = estimator.predict(values)
+    elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
+
+    class_names = load_iris().target_names
+    now = datetime.now(timezone.utc).isoformat()
+    items = [dict(source_row=line, model=model, version=REPORTS[model]['version'],
+                  time=now, result=str(class_names[int(pred)]), **item.model_dump())
+             for (line, item), pred in zip(parsed, predictions)]
+    return dict(items=items, count=len(items), model=model, elapsed_ms=elapsed_ms,
+                saved=False, message='Chế độ khách · Không lưu lịch sử.')

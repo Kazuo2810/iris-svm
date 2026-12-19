@@ -1,5 +1,6 @@
 // Ghi chú: trạng thái dùng chung, cấu hình API và các tiện ích nền của giao diện.
 'use strict';
+const guestMode = new URLSearchParams(location.search).get("guest") === "1";
         // PHẦN 4 — Cấu hình API và trạng thái ứng dụng.
         // epoch/logEpoch/visualEpoch chặn phản hồi cũ; token lấy từ phiên SQL của backend.
         // Giao diện được phục vụ cùng FastAPI. Nếu tách host, khai báo window.IRIS_API_BASE trước script này.
@@ -38,9 +39,9 @@
             const timeout = setTimeout(() => controller.abort(), 45000);
             const { binary = false, ...rest } = options;
             try {
-                const csrfCookie = document.cookie.split('; ').find(x => x.startsWith('iris_csrf_token='));
+                const csrfCookie = !guestMode && document.cookie.split('; ').find(x => x.startsWith('iris_csrf_token='));
                 const csrfToken = csrfCookie ? decodeURIComponent(csrfCookie.slice('iris_csrf_token='.length)) : '';
-                const response = await fetch(API_BASE + path, { ...rest, signal: controller.signal, credentials: 'same-origin', headers: { ...(rest.body ? { 'Content-Type': 'application/json' } : {}), ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), ...rest.headers } });
+                const response = await fetch(API_BASE + path, { ...rest, signal: controller.signal, credentials: guestMode ? 'omit' : 'same-origin', headers: { ...(rest.body ? { 'Content-Type': 'application/json' } : {}), ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), ...rest.headers } });
                 if (!response.ok) {
                     let message = `Yêu cầu thất bại (HTTP ${response.status}).`;
                     try { const data = await response.json(); message = typeof data.detail === 'string' ? data.detail : message; } catch { }
@@ -76,7 +77,7 @@
             $('history-tbody').replaceChildren();
             message('history-status', 'Đăng nhập để xem lịch sử của tài khoản.');
             $('spinner').style.display = 'none'; $('btn-submit').disabled = false;
-            $('btn-submit').textContent = 'Dự đoán & Lưu Log'; renderIrisAccount();
+            $('btn-submit').textContent = guestMode ? 'Dự đoán' : 'Dự đoán & Lưu Log'; renderIrisAccount();
         }
         // Đăng xuất ở backend rồi dọn phiên trình duyệt; giữ thông báo nếu lỗi.
         async function logout() {
@@ -103,8 +104,8 @@
         function changeModel(push = true) {
             rememberForm(); currentModel = $('global-model-selector').value;
             epoch++; logEpoch++; visualEpoch++; cancelRequests(); report = null; resetResult();
-            $('spinner').style.display = 'none'; $('btn-submit').disabled = false; $('btn-submit').textContent = 'Dự đoán & Lưu Log';
-            if (push) history.pushState({}, '', `/models/${currentModel}`);
+            $('spinner').style.display = 'none'; $('btn-submit').disabled = false; $('btn-submit').textContent = guestMode ? 'Dự đoán' : 'Dự đoán & Lưu Log';
+            if (push) history.pushState({}, '', `/models/${currentModel}${guestMode ? '?guest=1' : ''}`);
             const values = modelForms[currentModel] || [5.1, 3.5, 1.4, .2]; fillSample(...values);
             resetBatchResult(); $('batch-model-name').textContent = currentModel;
             $('current-model-badge').textContent = 'Đang dùng: ' + currentModel; $('intro-model').textContent = names[currentModel]; $('intro-theory').textContent = theories[currentModel];
@@ -142,7 +143,7 @@
         function resetBatchResult() { batchResult = null; $('batch-results').replaceChildren(); $('batch-download').disabled = true; message('batch-status', ''); }
         // Đọc CSV/XLSX/JSON dưới 5 MB, gửi Base64 và hiển thị dự đoán từng dòng.
         async function submitBatchPrediction() {
-            if (!currentUser) { startIrisLogin(); return; }
+            if (!guestMode && !currentUser) { startIrisLogin(); return; }
             const file = $('batch-file').files[0], button = $('batch-submit');
             if (button.disabled) return;
             if (!file) { message('batch-status', 'Hãy chọn file cần dự đoán.', true); return; }
@@ -152,11 +153,11 @@
             try {
                 const encoded = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = () => reject(new Error('Không đọc được file.')); reader.readAsDataURL(file); });
                 if (e !== epoch) return;
-                const result = await request(`/api/models/${m}/predict-batch`, { method: 'POST', body: JSON.stringify({ filename: file.name, content_base64: encoded }) });
+                const result = await request(`/api/${guestMode ? 'guest/' : ''}models/${m}/predict-batch`, { method: 'POST', body: JSON.stringify({ filename: file.name, content_base64: encoded }) });
                 if (e !== epoch) return;
                 batchResult = result; $('batch-download').disabled = false;
                 table('batch-results', ['Dòng trong file', 'SL / SW / PL / PW (cm)', 'Loài dự đoán', 'Mô hình', 'Lưu SQL'], result.items.map(r => [r.source_row, features.map(f => r[f]).join(' / '), r.result, r.model, result.saved ? 'Đã lưu' : 'Chưa lưu']));
-                message('batch-status', `Đã dự đoán ${result.count} mẫu bằng ${result.model} trong ${result.elapsed_ms} ms. ${result.message}`, !result.saved);
+                message('batch-status', `Đã dự đoán ${result.count} mẫu bằng ${result.model} trong ${result.elapsed_ms} ms. ${result.message}`, !guestMode && !result.saved);
                 loadLogs(1);
             } catch (error) { if (e === epoch) message('batch-status', error.message, true); }
             finally { button.disabled = false; $('batch-file').disabled = false; }
@@ -172,24 +173,24 @@
         }
         // Kiểm tra bốn số dương; dự đoán đơn, ảnh loài, cảnh báo và trạng thái lưu.
         async function submitPrediction() {
-            if (!currentUser) { startIrisLogin(); return; }
+            if (!guestMode && !currentUser) { startIrisLogin(); return; }
             const values = shortIds.map(id => Number($(id + '_input').value));
             if (values.some(v => !Number.isFinite(v) || v <= 0)) { message('prediction-error', 'Hãy nhập đủ 4 số đo hữu hạn, lớn hơn 0.', true); return; }
             const payload = Object.fromEntries(features.map((f, i) => [f, values[i]])), e = epoch, m = currentModel;
             resetResult(); $('res-placeholder').style.display = 'none'; $('spinner').style.display = 'block'; $('btn-submit').disabled = true; $('btn-submit').textContent = 'Đang xử lý…';
             try {
-                const data = await request(`/api/models/${m}/predict`, { method: 'POST', body: JSON.stringify(payload) }); if (e !== epoch) return;
+                const data = await request(`/api/${guestMode ? 'guest/' : ''}models/${m}/predict`, { method: 'POST', body: JSON.stringify(payload) }); if (e !== epoch) return;
                 if (data.model !== m) throw new Error('Model trả về không khớp yêu cầu.');
                 const species = String(data.prediction).toLowerCase().replace(/^iris[\s_-]*/, ''); if (!desc[species]) throw new Error('API trả về tên loài không hợp lệ.');
                 prediction = data; $('res-name').textContent = 'Iris ' + species; $('flower-desc').textContent = desc[species];
                 $('res-img').style.display = 'block'; $('res-img').src = document.querySelectorAll('.species-pick img')[['setosa', 'versicolor', 'virginica'].indexOf(species)]?.src || imgs[species]; $('img-wrapper').style.display = 'block'; message('image-note', '');
-                message('save-status', data.message, !data.saved); $('save-status').classList.toggle('ok', data.saved);
+                message('save-status', data.message, !guestMode && !data.saved); $('save-status').classList.toggle('ok', data.saved);
                 message('prediction-meta', `${data.model} · phiên bản ${data.version} · ${data.elapsed_ms} ms`);
                 message('prediction-warning', data.warnings.join(' ') || 'Số đo nằm trong phạm vi từng đặc trưng của tập train.');
                 const { export_token, ...publicData } = data; message('response-json', JSON.stringify(publicData, null, 2)); $('res-container').style.display = 'flex';
                 if (data.saved) loadLogs(1);
             } catch (error) { if (e === epoch) { message('prediction-error', error.message, true); $('res-placeholder').style.display = 'block'; } }
-            finally { if (e === epoch) { $('spinner').style.display = 'none'; $('btn-submit').disabled = false; $('btn-submit').textContent = 'Dự đoán & Lưu Log'; } }
+            finally { if (e === epoch) { $('spinner').style.display = 'none'; $('btn-submit').disabled = false; $('btn-submit').textContent = guestMode ? 'Dự đoán' : 'Dự đoán & Lưu Log'; } }
         }
         // Tạo bộ lọc lịch sử; kiểm tra ngày bắt đầu không sau ngày kết thúc.
         function filters(all = false) {
@@ -203,6 +204,7 @@
         function resetFilters() { $('filter-model').value = '';['filter-user', 'filter-start', 'filter-end'].forEach(id => $(id).value = ''); loadLogs(1); }
         // Tải lịch sử cá nhân có phân trang, checkbox và chặn phản hồi đã cũ.
         async function loadLogs(page = 1) {
+            if (guestMode) return;
             const e = epoch, le = ++logEpoch; visibleLogs = []; $('history-tbody').replaceChildren(); $('delete-logs').disabled = true;
             if (!currentUser) { message('history-status', 'Đăng nhập để xem lịch sử của tài khoản.'); return; }
             message('history-status', 'Đang tải lịch sử SQL…');
@@ -237,7 +239,7 @@
         function download(blob, name) { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
         // Xuất lịch sử Excel theo bộ lọc hoặc toàn bộ lịch sử tài khoản.
         async function exportToExcel(all = false) {
-            if (!currentUser) { startIrisLogin(); return; }
+            if (!guestMode && !currentUser) { startIrisLogin(); return; }
             try { download(await request('/api/export?' + filters(all), { binary: true }), all ? 'Iris_tat_ca.xlsx' : 'Iris_theo_bo_loc.xlsx'); }
             catch (error) { message('history-status', error.message, true); }
         }
