@@ -185,7 +185,7 @@
             <div class="card-header">Dự đoán hàng loạt từ file</div>
             <p class="notice">Chọn file CSV, Excel (.xlsx, sheet đầu tiên) hoặc JSON chứa các cột sepal_length,
                 sepal_width, petal_length, petal_width (cm). Có thể dùng file dữ liệu mẫu tải ở tab Dữ liệu. Cột species
-                nếu có sẽ được bỏ qua. Tối đa 1000 mẫu, 5 MB; cần đăng nhập để dự đoán.</p>
+                nếu có sẽ được bỏ qua. Tối đa 1000 mẫu, 5 MB. Khách có thể dự đoán và tải kết quả. Chỉ tài khoản đăng nhập mới lưu lịch sử.</p>
             <label for="batch-file">File cần dự đoán</label><input id="batch-file" type="file" accept=".csv,.xlsx,.json"
                 onchange="resetBatchResult()">
             <p>Mô hình sử dụng: <strong id="batch-model-name">SVM</strong></p>
@@ -194,8 +194,7 @@
                     disabled>Tải kết quả (.csv)</button></div>
             <p id="batch-status" role="status" aria-live="polite"></p>
             <div id="batch-results" class="table-responsive"></div>
-            <p class="notice">Thời gian hiển thị là thời gian dự đoán cả lô; thời gian ghi trong lịch sử là trung bình
-                mỗi mẫu. File có dòng không hợp lệ sẽ được báo lỗi trước khi dự đoán.</p>
+            <p class="notice">Thời gian hiển thị là thời gian dự đoán cả lô. File có dòng không hợp lệ sẽ được báo lỗi trước khi dự đoán.</p>
         </div>
     </section>
     <!-- ĐÁNH GIÁ — Chỉ số, confusion matrix và classification report -->
