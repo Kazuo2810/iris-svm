@@ -25,7 +25,7 @@
             const entry = $('irisGuest');
             if (guestMode) {
                 switchTab('predict');
-                entry.textContent = 'Khách · Không lưu lịch sử · Thoát';
+                entry.textContent = 'Khách · Thoát';
                 entry.onclick = () => location.assign('/');
                 for (const id of ['tab-history','sec-history','export-current']) $(id).style.display = 'none';
                 $('btn-submit').textContent = 'Dự đoán';
