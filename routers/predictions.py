@@ -349,7 +349,7 @@ def guest_predict(model: str, data: PredictionInput):
 
     return dict(model=model, version=report['version'], prediction=result,
                 elapsed_ms=elapsed_ms, warnings=warnings, saved=False,
-                message='Chế độ khách · Không lưu lịch sử.')
+                message='Dự đoán thành công.')
 
 
 @router.post('/api/guest/models/{model}/predict-batch')
@@ -369,4 +369,4 @@ def guest_predict_batch(model: str, data: BatchFileInput):
                   time=now, result=str(class_names[int(pred)]), **item.model_dump())
              for (line, item), pred in zip(parsed, predictions)]
     return dict(items=items, count=len(items), model=model, elapsed_ms=elapsed_ms,
-                saved=False, message='Chế độ khách · Không lưu lịch sử.')
+                saved=False, message='Dự đoán thành công.')
